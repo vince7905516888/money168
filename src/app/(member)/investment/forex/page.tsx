@@ -89,6 +89,7 @@ export default function ForexPage() {
   const [page, setPage] = useState(1);
   const [filterType, setFilterType] = useState<FlowType | "">("");
   const [filterBank, setFilterBank] = useState("");
+  const [filterCurrency, setFilterCurrency] = useState("");
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -366,9 +367,14 @@ export default function ForexPage() {
   const bankFilterOptions = Array.from(
     new Set(investments.map((i) => i.bankName?.trim()).filter((b): b is string => !!b))
   ).sort((a, b) => a.localeCompare(b, "zh-TW"));
+  // 幣別篩選選單：從實際記錄裡出現過的幣別取不重複清單
+  const currencyFilterOptions = Array.from(
+    new Set(investments.map((i) => i.currency?.trim()).filter((c): c is string => !!c))
+  ).sort((a, b) => a.localeCompare(b));
   const filteredInvestments = sortedInvestments.filter((inv) => {
     if (filterType && flowMeta(inv.name).key !== filterType) return false;
     if (filterBank && (inv.bankName || "") !== filterBank) return false;
+    if (filterCurrency && (inv.currency || "") !== filterCurrency) return false;
     return true;
   });
   const pageCount = Math.max(1, Math.ceil(filteredInvestments.length / PAGE_SIZE));
@@ -541,6 +547,16 @@ export default function ForexPage() {
                 <option value="">全部銀行</option>
                 {bankFilterOptions.map((bank) => (
                   <option key={bank} value={bank}>{bank}</option>
+                ))}
+              </select>
+            )}
+            {currencyFilterOptions.length > 1 && (
+              <select value={filterCurrency}
+                onChange={(e) => { setFilterCurrency(e.target.value); setPage(1); }}
+                className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 bg-white focus:border-indigo-400 transition-colors">
+                <option value="">全部幣別</option>
+                {currencyFilterOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
             )}
