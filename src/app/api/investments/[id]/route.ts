@@ -20,7 +20,7 @@ export async function PUT(
   if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
 
   const { id } = await params;
-  const { name, code, quantity, note, price, broker, bankName, currency, exchangeRate, action, date, discount, fee, tax, amount, forexAccount, incomeSource } = await req.json();
+  const { name, code, quantity, note, price, broker, bankName, currency, exchangeRate, action, date, discount, fee, tax, amount, forexAccount, incomeSource, compound, depositGroupId } = await req.json();
 
   const existing = await prisma.investment.findFirst({
     where: { id, userId: session.user.id },
@@ -29,6 +29,7 @@ export async function PUT(
   if (await isSuspenseLinked(id)) {
     return NextResponse.json({ error: "這筆是暫計帳自動產生的記錄，請到「暫計帳」編輯或刪除" }, { status: 400 });
   }
+  const isDeposit = !!existing.transferGroupId && existing.name === "轉入定存";
 
   const updated = await prisma.investment.update({
     where: { id },
@@ -55,6 +56,8 @@ export async function PUT(
       ...(incomeSource !== undefined
         ? { incomeSource: incomeSource === "TIME_DEPOSIT" || incomeSource === "DEMAND" || incomeSource === "FUND" ? incomeSource : null }
         : {}),
+      ...(depositGroupId !== undefined ? { depositGroupId: depositGroupId || null } : {}),
+      ...(isDeposit && typeof compound === "boolean" ? { compound } : {}),
     },
   });
 
@@ -67,7 +70,16 @@ export async function PUT(
         ...(bankName !== undefined ? { bankName: bankName || null } : {}),
         ...(currency !== undefined ? { currency: currency || null } : {}),
         ...(date !== undefined ? { date: new Date(date) } : {}),
+        ...(isDeposit && typeof compound === "boolean" ? { compound } : {}),
       },
+    });
+  }
+
+  // 定存改了「複利滾存」：已連結到這筆定存的利息一起改入帳帳戶（複利 → 滾入定存，非複利 → 入活存）
+  if (isDeposit && typeof compound === "boolean" && compound !== (existing.compound === true)) {
+    await prisma.investment.updateMany({
+      where: { depositGroupId: existing.transferGroupId!, userId: session.user.id },
+      data: { forexAccount: compound ? "TIME" : "DEMAND" },
     });
   }
 

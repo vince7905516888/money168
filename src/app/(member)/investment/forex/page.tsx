@@ -22,6 +22,8 @@ interface Investment {
   forexAccount?: string | null;
   incomeSource?: string | null;
   transferGroupId?: string | null;
+  compound?: boolean | null;
+  depositGroupId?: string | null;
   createdAt: string;
 }
 
@@ -100,7 +102,30 @@ const EMPTY_ADD_FORM = {
   note: "",
   incomeSource: "TIME_DEPOSIT" as IncomeSource,
   forexAccount: "DEMAND" as "DEMAND" | "TIME",
+  compound: false,
+  depositGroupId: "",
 };
+
+// 以台灣時區取日期的「幾號」與「月/日」，定存與利息的對應用（資料庫存的是台灣午夜 = UTC 前一天 16:00）
+const twDateParts = (iso: string) => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return { md: `${get("month")}/${get("day")}`, day: parseInt(get("day"), 10) };
+};
+
+interface Deposit {
+  groupId: string;
+  id: string; // 定存端（forexAccount=TIME、正數）那一筆的 id，編輯用
+  date: string;
+  md: string;
+  day: number;
+  bank: string;
+  currency: string;
+  principal: number;
+  compound: boolean;
+  note: string;
+  interest: number; // 已連結到這筆定存的利息累計
+}
 
 export default function ForexPage() {
   const [investments, setInvestments] = useState<Investment[]>([]);
@@ -110,7 +135,9 @@ export default function ForexPage() {
   const [addSaving, setAddSaving] = useState(false);
 
   const [editing, setEditing] = useState<Investment | null>(null);
-  const [editForm, setEditForm] = useState({ date: "", bankName: "", currency: "", note: "", incomeSource: "", forexAccount: "DEMAND" });
+  const [editForm, setEditForm] = useState({ date: "", bankName: "", currency: "", note: "", incomeSource: "", forexAccount: "DEMAND", compound: false, depositGroupId: "" });
+  const [showDeposits, setShowDeposits] = useState(false);
+  const [togglingDeposit, setTogglingDeposit] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [userBanks, setUserBanks] = useState<UserBank[]>([]);
@@ -257,6 +284,64 @@ export default function ForexPage() {
       .sort((a, b) => a.bank.localeCompare(b.bank, "zh-TW"));
   })();
 
+  // 定存明細：每一筆「轉入定存」就是一張定存（取定存端那一筆），附上已連結利息的累計
+  const deposits: Deposit[] = (() => {
+    const interestByDeposit: Record<string, number> = {};
+    for (const i of investments) {
+      if (i.depositGroupId) interestByDeposit[i.depositGroupId] = (interestByDeposit[i.depositGroupId] || 0) + (i.quantity || 0);
+    }
+    return investments
+      .filter((i) => i.transferGroupId && i.name === "轉入定存" && isTimeAccount(i))
+      .map((i) => {
+        const { md, day } = twDateParts(i.date ?? i.createdAt);
+        return {
+          groupId: i.transferGroupId!,
+          id: i.id,
+          date: i.date ?? i.createdAt,
+          md,
+          day,
+          bank: i.bankName?.trim() || "未指定銀行",
+          currency: i.currency || "",
+          principal: i.quantity || 0,
+          compound: i.compound === true,
+          note: i.note ?? "",
+          interest: interestByDeposit[i.transferGroupId!] || 0,
+        };
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  })();
+  const depositById = Object.fromEntries(deposits.map((d) => [d.groupId, d]));
+  const depositLabel = (d: Deposit) =>
+    `${d.md} 起存 ${d.bank} ${fmt2(d.principal)} ${d.currency}・${d.compound ? "複利滾存" : "利息入活存"}`;
+
+  // 新增／編輯利息時可選的定存：同銀行、同幣別（未填就不篩）
+  const depositOptionsFor = (bank: string, currency: string) =>
+    deposits.filter((d) => (!bank || d.bank === bank) && (!currency || d.currency === currency));
+
+  // 切換某張定存的「複利滾存」；已連結的利息會由 API 一起改入帳帳戶
+  const toggleCompound = async (d: Deposit) => {
+    setTogglingDeposit(d.groupId);
+    const res = await authFetch(`/api/investments/${d.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ compound: !d.compound, note: d.note }),
+    });
+    setTogglingDeposit(null);
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      alert(err?.error || "儲存失敗，請稍後再試");
+      return;
+    }
+    // 只在本地更新，不重新載入整頁，清單位置與展開狀態才不會跳掉
+    setInvestments((prev) =>
+      prev.map((i) =>
+        i.transferGroupId === d.groupId ? { ...i, compound: !d.compound }
+        : i.depositGroupId === d.groupId ? { ...i, forexAccount: !d.compound ? "TIME" : "DEMAND" }
+        : i
+      )
+    );
+  };
+
   // 各幣別累計手續費（例如調帳轉入基金時的轉帳手續費，以外幣計）
   const currencyFeeTotals = investments.reduce((acc, i) => {
     if (i.currency && i.fee) {
@@ -350,6 +435,7 @@ export default function ForexPage() {
           quantity: foreignInput,
           amount: 0,
           note: addForm.note,
+          compound: addForm.flowType === "TO_TIME" ? addForm.compound : undefined,
         }),
       });
       setAddSaving(false);
@@ -389,6 +475,7 @@ export default function ForexPage() {
         // 利息收入：記錄來源，以及入帳到活存或定存（定存自動續存、利息滾入本金時選定存）
         incomeSource: addForm.flowType === "INTEREST" ? addForm.incomeSource : undefined,
         forexAccount: addForm.flowType === "INTEREST" ? addForm.forexAccount : "DEMAND",
+        depositGroupId: addForm.flowType === "INTEREST" && addForm.incomeSource === "TIME_DEPOSIT" && addForm.depositGroupId ? addForm.depositGroupId : undefined,
       }),
     });
     setAddSaving(false);
@@ -411,6 +498,8 @@ export default function ForexPage() {
       // 利息來源預設帶出目前判斷結果（含依備註推斷的舊資料），存檔後就會固定下來
       incomeSource: flowMeta(inv.name).key === "INTEREST" ? (() => { const s = interestSource(inv); return s === "UNKNOWN" ? "" : s; })() : "",
       forexAccount: isTimeAccount(inv) ? "TIME" : "DEMAND",
+      compound: inv.compound === true,
+      depositGroupId: inv.depositGroupId ?? "",
     });
   };
 
@@ -427,8 +516,13 @@ export default function ForexPage() {
         currency: editForm.currency,
         note: editForm.note,
         ...(flowMeta(editing.name).key === "INTEREST"
-          ? { incomeSource: editForm.incomeSource, forexAccount: editForm.forexAccount }
+          ? {
+              incomeSource: editForm.incomeSource,
+              forexAccount: editForm.forexAccount,
+              depositGroupId: editForm.incomeSource === "TIME_DEPOSIT" ? editForm.depositGroupId : "",
+            }
           : {}),
+        ...(editing.transferGroupId && editing.name === "轉入定存" ? { compound: editForm.compound } : {}),
       }),
     });
     setSaving(false);
@@ -525,6 +619,43 @@ export default function ForexPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* 定存明細：每張定存可直接勾選是否複利滾存 */}
+      {deposits.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-8 overflow-hidden">
+          <button type="button" onClick={() => setShowDeposits((v) => !v)}
+            className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-slate-50 transition-colors">
+            <div>
+              <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">定存明細</div>
+              <div className="text-sm text-slate-700 mt-1">
+                共 {deposits.length} 筆・複利滾存 {deposits.filter((d) => d.compound).length} 筆・利息入活存 {deposits.filter((d) => !d.compound).length} 筆
+              </div>
+            </div>
+            <span className="text-xs text-indigo-500">{showDeposits ? "收合 ▲" : "展開 ▼"}</span>
+          </button>
+          {showDeposits && (
+            <div className="border-t border-slate-50 divide-y divide-slate-50">
+              <div className="px-5 py-2 text-[11px] text-slate-400">勾選「複利滾存」後，已連結到該定存的利息會一起改成滾入定存；取消勾選則改回入活存</div>
+              {deposits.map((d) => (
+                <div key={d.groupId} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <span className="font-medium text-slate-800">{d.md} 起存</span>
+                    <span className="text-slate-400 ml-2">{d.bank}</span>
+                    <span className="ml-2 tabular-nums text-slate-900">{fmt2(d.principal)} {d.currency}</span>
+                    {d.interest !== 0 && <span className="ml-2 text-xs text-emerald-600">已連結利息 +{fmt2(d.interest)}</span>}
+                    {d.note && <span className="ml-2 text-xs text-slate-400">{d.note}</span>}
+                  </div>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-600 shrink-0 cursor-pointer">
+                    <input type="checkbox" checked={d.compound} disabled={togglingDeposit === d.groupId}
+                      onChange={() => toggleCompound(d)} className="rounded border-slate-300" />
+                    複利滾存
+                  </label>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -738,7 +869,17 @@ export default function ForexPage() {
                         </span>
                       )}
                       {!inv.transferGroupId && isTimeAccount(inv) && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-50 text-sky-600">入定存</span>
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-50 text-sky-600">滾入定存</span>
+                      )}
+                      {inv.transferGroupId && inv.name === "轉入定存" && (
+                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${inv.compound ? "bg-violet-50 text-violet-600" : "bg-slate-100 text-slate-500"}`}>
+                          {inv.compound ? "複利滾存" : "利息入活存"}
+                        </span>
+                      )}
+                      {inv.depositGroupId && depositById[inv.depositGroupId] && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                          來自 {depositById[inv.depositGroupId].md} 定存
+                        </span>
                       )}
                       <span className="text-sm font-medium text-slate-800">{inv.bankName || "(未指定銀行)"}</span>
                       {inv.currency && <span className="text-xs text-slate-400 font-mono bg-slate-100 px-1.5 py-0.5 rounded">{inv.currency}</span>}
@@ -999,6 +1140,52 @@ export default function ForexPage() {
                 </div>
               )}
 
+              {addForm.flowType === "INTEREST" && addForm.incomeSource === "TIME_DEPOSIT" && (() => {
+                const opts = depositOptionsFor(addForm.bankName.trim(), currencyLabel);
+                const day = parseInt(addForm.date.slice(8, 10), 10);
+                // 依利息日期建議：起存日是同一個「幾號」的定存（每月同日到期付息）
+                const suggested = opts.find((d) => d.day === day);
+                if (deposits.length === 0) return null;
+                return (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">來自哪一筆定存（選填）</label>
+                    <select value={addForm.depositGroupId}
+                      onChange={(e) => {
+                        const d = depositById[e.target.value];
+                        // 選定存後依它的「複利滾存」自動決定入帳到定存或活存
+                        setAddForm({ ...addForm, depositGroupId: e.target.value, ...(d ? { forexAccount: d.compound ? "TIME" : "DEMAND" } : {}) });
+                      }}
+                      className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                      <option value="">不指定</option>
+                      {opts.map((d) => <option key={d.groupId} value={d.groupId}>{depositLabel(d)}</option>)}
+                    </select>
+                    {suggested && addForm.depositGroupId !== suggested.groupId && (
+                      <button type="button"
+                        onClick={() => setAddForm({ ...addForm, depositGroupId: suggested.groupId, forexAccount: suggested.compound ? "TIME" : "DEMAND" })}
+                        className="mt-1.5 text-xs text-indigo-500 hover:text-indigo-700 hover:underline">
+                        依日期建議：{depositLabel(suggested)}（點此套用）
+                      </button>
+                    )}
+                    {opts.length === 0 && (
+                      <p className="text-[11px] text-slate-400 mt-1">這個銀行／幣別目前沒有定存記錄，先確認上方銀行與幣別</p>
+                    )}
+                    <p className="text-[11px] text-slate-400 mt-1">選了定存後，「入帳到」會依該定存是否複利滾存自動帶入</p>
+                  </div>
+                );
+              })()}
+
+              {addForm.flowType === "TO_TIME" && (
+                <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input type="checkbox" checked={addForm.compound}
+                    onChange={(e) => setAddForm({ ...addForm, compound: e.target.checked })}
+                    className="mt-0.5 rounded border-slate-300" />
+                  <span>
+                    複利滾存
+                    <span className="block text-[11px] text-slate-400">到期利息自動滾入本金續存；之後新增這筆定存的利息會自動入帳到定存</span>
+                  </span>
+                </label>
+              )}
+
               {TRANSFER_TYPES.includes(addForm.flowType) && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -1172,6 +1359,33 @@ export default function ForexPage() {
                     </select>
                   </div>
                 </div>
+              )}
+              {flowMeta(editing.name).key === "INTEREST" && editForm.incomeSource === "TIME_DEPOSIT" && deposits.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">來自哪一筆定存（選填）</label>
+                  <select value={editForm.depositGroupId}
+                    onChange={(e) => {
+                      const d = depositById[e.target.value];
+                      setEditForm({ ...editForm, depositGroupId: e.target.value, ...(d ? { forexAccount: d.compound ? "TIME" : "DEMAND" } : {}) });
+                    }}
+                    className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                    <option value="">不指定</option>
+                    {depositOptionsFor(editForm.bankName.trim(), editForm.currency).map((d) => (
+                      <option key={d.groupId} value={d.groupId}>{depositLabel(d)}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {editing.transferGroupId && editing.name === "轉入定存" && (
+                <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input type="checkbox" checked={editForm.compound}
+                    onChange={(e) => setEditForm({ ...editForm, compound: e.target.checked })}
+                    className="mt-0.5 rounded border-slate-300" />
+                  <span>
+                    複利滾存
+                    <span className="block text-[11px] text-slate-400">改了之後，已連結到這筆定存的利息會一起改入帳帳戶</span>
+                  </span>
+                </label>
               )}
               {editing.transferGroupId && (
                 <p className="text-[11px] text-slate-400">這是活存⇄定存轉帳，修改日期／銀行／幣別／備註會同步到另一筆；金額如需更改請刪除後重新新增。</p>

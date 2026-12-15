@@ -437,6 +437,8 @@ model Investment {
   forexAccount  String? // 外匯專用：這筆外幣屬於哪個帳戶，"DEMAND" 活存（空值視同活存）／"TIME" 定存
   incomeSource  String? // 外匯利息收入專用：利息來源 "TIME_DEPOSIT" 定存利息／"DEMAND" 活存利息／"FUND" 基金配息（空值依備註推斷）
   transferGroupId String? // 外匯活存⇄定存轉帳：同一次轉帳的兩筆（一正一負）共用此編號，刪除／編輯時一起處理
+  compound      Boolean? // 外匯「轉入定存」專用：這筆定存是否複利滾存（到期利息滾入本金），兩筆同步
+  depositGroupId String? // 外匯定存利息專用：這筆利息來自哪一筆定存（對應該定存的 transferGroupId）
   transactionId String?        @unique
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt

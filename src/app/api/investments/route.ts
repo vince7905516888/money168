@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
 
-  const { type, name, code, amount, quantity, note, transactionId, price, broker, bankName, currency, exchangeRate, action, date, discount, fee, tax, forexAccount, incomeSource, forexTransfer } = await req.json();
+  const { type, name, code, amount, quantity, note, transactionId, price, broker, bankName, currency, exchangeRate, action, date, discount, fee, tax, forexAccount, incomeSource, forexTransfer, compound, depositGroupId } = await req.json();
 
   // 外匯活存⇄定存轉帳：一次建立兩筆（轉出帳戶記負、轉入帳戶記正），同幣別總額不變，
   // 其他頁面依 quantity 加總外幣餘額時也不受影響；兩筆共用 transferGroupId，刪除／編輯時一起處理
@@ -46,6 +46,8 @@ export async function POST(req: NextRequest) {
       date: date ? new Date(date) : undefined,
       note: note || null,
       transferGroupId: groupId,
+      // 複利滾存只對「轉入定存」有意義
+      compound: forexTransfer === "TO_TIME" ? compound === true : null,
       userId: session.user.id,
     };
     const created = await prisma.$transaction([
@@ -86,6 +88,7 @@ export async function POST(req: NextRequest) {
       transactionId: transactionId || null,
       forexAccount: forexAccount === "TIME" || forexAccount === "DEMAND" ? forexAccount : null,
       incomeSource: incomeSource === "TIME_DEPOSIT" || incomeSource === "DEMAND" || incomeSource === "FUND" ? incomeSource : null,
+      depositGroupId: typeof depositGroupId === "string" && depositGroupId ? depositGroupId : null,
       userId: session.user.id,
     },
   });
