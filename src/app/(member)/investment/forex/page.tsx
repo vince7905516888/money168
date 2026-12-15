@@ -19,6 +19,9 @@ interface Investment {
   date: string;
   note?: string;
   transactionId?: string;
+  forexAccount?: string | null;
+  incomeSource?: string | null;
+  transferGroupId?: string | null;
   createdAt: string;
 }
 
@@ -27,7 +30,7 @@ interface UserBank {
   name: string;
 }
 
-type FlowType = "BUY" | "WITHDRAW" | "CONVERT_BACK" | "ADJUSTMENT" | "ADJUSTMENT_IN" | "INTEREST" | "OTHER_INCOME";
+type FlowType = "BUY" | "WITHDRAW" | "CONVERT_BACK" | "ADJUSTMENT" | "ADJUSTMENT_IN" | "INTEREST" | "OTHER_INCOME" | "TO_TIME" | "FROM_TIME";
 
 const FLOW_OPTIONS: { key: FlowType; label: string; badgeClass: string; activeClass: string }[] = [
   { key: "BUY", label: "買入外幣", badgeClass: "bg-indigo-100 text-indigo-700", activeClass: "bg-indigo-600 text-white" },
@@ -37,13 +40,35 @@ const FLOW_OPTIONS: { key: FlowType; label: string; badgeClass: string; activeCl
   { key: "INTEREST", label: "利息收入", badgeClass: "bg-emerald-100 text-emerald-700", activeClass: "bg-emerald-500 text-white" },
   { key: "OTHER_INCOME", label: "其他收入", badgeClass: "bg-emerald-100 text-emerald-700", activeClass: "bg-emerald-500 text-white" },
   { key: "ADJUSTMENT_IN", label: "調帳(轉入)", badgeClass: "bg-cyan-100 text-cyan-700", activeClass: "bg-cyan-500 text-white" },
+  { key: "TO_TIME", label: "轉入定存", badgeClass: "bg-sky-100 text-sky-700", activeClass: "bg-sky-500 text-white" },
+  { key: "FROM_TIME", label: "定存到期轉回", badgeClass: "bg-sky-100 text-sky-700", activeClass: "bg-sky-500 text-white" },
 ];
 
 // 支出／收入 兩大類別下的細項，依外幣餘額增減方向分類：會讓外幣餘額變多的算收入，變少的算支出
 const EXPENSE_TYPES: FlowType[] = ["WITHDRAW", "CONVERT_BACK", "ADJUSTMENT"];
 const INCOME_TYPES: FlowType[] = ["BUY", "INTEREST", "OTHER_INCOME", "ADJUSTMENT_IN"];
+// 活存⇄定存 之間的搬移：同幣別總額不變，只改變活存／定存的分配
+const TRANSFER_TYPES: FlowType[] = ["TO_TIME", "FROM_TIME"];
 
 const flowMeta = (name?: string) => FLOW_OPTIONS.find((f) => f.label === name) ?? FLOW_OPTIONS[0];
+
+// ---- 活存／定存 與 利息來源 ----
+type IncomeSource = "TIME_DEPOSIT" | "DEMAND" | "FUND";
+const INCOME_SOURCE_LABEL: Record<IncomeSource | "UNKNOWN", string> = {
+  TIME_DEPOSIT: "定存利息",
+  DEMAND: "活存利息",
+  FUND: "基金配息",
+  UNKNOWN: "未分類",
+};
+const isTimeAccount = (inv: Investment) => inv.forexAccount === "TIME";
+// 利息來源：有設定就用設定值；舊資料沒設定時依備註推斷（含「定存」→定存利息，含「配息」→基金配息）
+const interestSource = (inv: Investment): IncomeSource | "UNKNOWN" => {
+  if (inv.incomeSource === "TIME_DEPOSIT" || inv.incomeSource === "DEMAND" || inv.incomeSource === "FUND") return inv.incomeSource;
+  const note = inv.note ?? "";
+  if (note.includes("定存")) return "TIME_DEPOSIT";
+  if (note.includes("配息")) return "FUND";
+  return "UNKNOWN";
+};
 
 const DEFAULT_BANKS = [
   "台灣銀行", "合作金庫", "第一銀行", "華南銀行", "彰化銀行",
@@ -68,6 +93,8 @@ const EMPTY_ADD_FORM = {
   override: "",
   fee: "",
   note: "",
+  incomeSource: "TIME_DEPOSIT" as IncomeSource,
+  forexAccount: "DEMAND" as "DEMAND" | "TIME",
 };
 
 export default function ForexPage() {
@@ -78,7 +105,7 @@ export default function ForexPage() {
   const [addSaving, setAddSaving] = useState(false);
 
   const [editing, setEditing] = useState<Investment | null>(null);
-  const [editForm, setEditForm] = useState({ date: "", bankName: "", currency: "", note: "" });
+  const [editForm, setEditForm] = useState({ date: "", bankName: "", currency: "", note: "", incomeSource: "", forexAccount: "DEMAND" });
   const [saving, setSaving] = useState(false);
 
   const [userBanks, setUserBanks] = useState<UserBank[]>([]);
@@ -169,6 +196,8 @@ export default function ForexPage() {
     const byCurrency: Record<string, Investment[]> = {};
     for (const inv of investments) {
       if (!inv.currency) continue;
+      // 活存⇄定存轉帳只是內部搬移，不影響成本；若納入會先等比例扣成本、再以零成本加回，造成平均匯率失真
+      if (inv.transferGroupId) continue;
       (byCurrency[inv.currency] ||= []).push(inv);
     }
     for (const [currency, list] of Object.entries(byCurrency)) {
@@ -201,19 +230,23 @@ export default function ForexPage() {
 
   // 各銀行目前持有的外幣餘額（以原幣別計，不換算台幣）：quantity 已含正負號（流入為正、流出為負），
   // 依「銀行 × 幣別」加總即為目前餘額；餘額為 0 的幣別不顯示
+  // 再依 forexAccount 拆成活存／定存（未設定的舊資料視同活存）
   const bankCurrencyBalances = (() => {
-    const map: Record<string, Record<string, number>> = {};
+    const map: Record<string, Record<string, { demand: number; time: number }>> = {};
     for (const i of investments) {
       if (!i.currency) continue;
       const bank = i.bankName?.trim() || "未指定銀行";
-      (map[bank] ||= {})[i.currency] = (map[bank][i.currency] || 0) + (i.quantity || 0);
+      const slot = ((map[bank] ||= {})[i.currency] ||= { demand: 0, time: 0 });
+      if (isTimeAccount(i)) slot.time += i.quantity || 0;
+      else slot.demand += i.quantity || 0;
     }
     return Object.entries(map)
       .map(([bank, byCur]) => ({
         bank,
         currencies: Object.entries(byCur)
-          .filter(([, amt]) => Math.abs(amt) >= 0.005)
-          .sort(([a], [b]) => a.localeCompare(b)),
+          .map(([currency, { demand, time }]) => ({ currency, demand, time, total: demand + time }))
+          .filter((c) => Math.abs(c.total) >= 0.005 || Math.abs(c.time) >= 0.005)
+          .sort((a, b) => a.currency.localeCompare(b.currency)),
       }))
       .filter((b) => b.currencies.length > 0)
       .sort((a, b) => a.bank.localeCompare(b.bank, "zh-TW"));
@@ -236,6 +269,16 @@ export default function ForexPage() {
     }
     return acc;
   }, {} as Record<string, number>);
+
+  // 各幣別累計利息再依來源拆分（定存利息／活存利息／基金配息／未分類）
+  const currencyInterestBySource = investments.reduce((acc, i) => {
+    if (i.currency && flowMeta(i.name).label === "利息收入") {
+      const src = interestSource(i);
+      const bySrc = (acc[i.currency] ||= {});
+      bySrc[src] = (bySrc[src] || 0) + (i.quantity || 0);
+    }
+    return acc;
+  }, {} as Record<string, Partial<Record<IncomeSource | "UNKNOWN", number>>>);
 
   // ---- 新增表單：即時試算 ----
   const twdInput = parseFloat(addForm.twdAmount) || 0;
@@ -282,8 +325,36 @@ export default function ForexPage() {
       alert("請填寫外幣金額與匯率");
       return;
     }
-    if ((addForm.flowType === "WITHDRAW" || addForm.flowType === "INTEREST" || addForm.flowType === "OTHER_INCOME" || addForm.flowType === "ADJUSTMENT_IN") && foreignInput <= 0) {
+    if ((addForm.flowType === "WITHDRAW" || addForm.flowType === "INTEREST" || addForm.flowType === "OTHER_INCOME" || addForm.flowType === "ADJUSTMENT_IN" || TRANSFER_TYPES.includes(addForm.flowType)) && foreignInput <= 0) {
       alert("請填寫外幣金額");
+      return;
+    }
+
+    // 活存⇄定存轉帳：交給 API 一次建立一出一入兩筆
+    if (TRANSFER_TYPES.includes(addForm.flowType)) {
+      setAddSaving(true);
+      const res = await authFetch("/api/investments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "FOREX",
+          forexTransfer: addForm.flowType,
+          date: addForm.date,
+          bankName: addForm.bankName,
+          currency: currencyLabel,
+          quantity: foreignInput,
+          amount: 0,
+          note: addForm.note,
+        }),
+      });
+      setAddSaving(false);
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        alert(err?.error || "儲存失敗，請稍後再試");
+        return;
+      }
+      setShowAddModal(false);
+      fetchAll();
       return;
     }
 
@@ -310,6 +381,9 @@ export default function ForexPage() {
         amount: signedAmount,
         quantity: signedQuantity,
         note: addForm.note,
+        // 利息收入：記錄來源，以及入帳到活存或定存（定存自動續存、利息滾入本金時選定存）
+        incomeSource: addForm.flowType === "INTEREST" ? addForm.incomeSource : undefined,
+        forexAccount: addForm.flowType === "INTEREST" ? addForm.forexAccount : "DEMAND",
       }),
     });
     setAddSaving(false);
@@ -329,6 +403,9 @@ export default function ForexPage() {
       bankName: inv.bankName ?? "",
       currency: inv.currency ?? "",
       note: inv.note ?? "",
+      // 利息來源預設帶出目前判斷結果（含依備註推斷的舊資料），存檔後就會固定下來
+      incomeSource: flowMeta(inv.name).key === "INTEREST" ? (() => { const s = interestSource(inv); return s === "UNKNOWN" ? "" : s; })() : "",
+      forexAccount: isTimeAccount(inv) ? "TIME" : "DEMAND",
     });
   };
 
@@ -339,7 +416,15 @@ export default function ForexPage() {
     const res = await authFetch(`/api/investments/${editing.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editForm),
+      body: JSON.stringify({
+        date: editForm.date,
+        bankName: editForm.bankName,
+        currency: editForm.currency,
+        note: editForm.note,
+        ...(flowMeta(editing.name).key === "INTEREST"
+          ? { incomeSource: editForm.incomeSource, forexAccount: editForm.forexAccount }
+          : {}),
+      }),
     });
     setSaving(false);
     if (!res.ok) {
@@ -352,14 +437,19 @@ export default function ForexPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("確定要刪除這筆投資記錄？")) return;
+    const target = investments.find((i) => i.id === id);
+    const msg = target?.transferGroupId
+      ? "這是活存⇄定存轉帳，會連同另一筆一起刪除，確定要刪除？"
+      : "確定要刪除這筆投資記錄？";
+    if (!confirm(msg)) return;
     await authFetch(`/api/investments/${id}`, { method: "DELETE" });
     fetchAll();
   };
 
   // 兌換記錄依「兌換日期」由新到舊排序，補登前幾天的帳也會照日期排在正確位置；
   // 同一天的多筆再依建立時間由新到舊，同日內的先後順序才穩定
-  const sortedInvestments = [...investments].sort((a, b) => {
+  // 活存⇄定存轉帳在資料庫是一出一入兩筆，清單只顯示轉入那一筆（quantity > 0），避免同一次轉帳出現兩列
+  const sortedInvestments = investments.filter((i) => !i.transferGroupId || (i.quantity || 0) > 0).sort((a, b) => {
     const byDate = new Date(b.date ?? b.createdAt).getTime() - new Date(a.date ?? a.createdAt).getTime();
     return byDate !== 0 ? byDate : new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
@@ -403,12 +493,27 @@ export default function ForexPage() {
               <div key={bank} className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
                 <div className="text-sm font-semibold text-slate-800 mb-2">{bank}</div>
                 <div className="space-y-1.5">
-                  {currencies.map(([currency, amount]) => (
-                    <div key={currency} className="flex items-center justify-between text-sm">
-                      <span className="text-slate-500">{currency}</span>
-                      <span className={`font-semibold tabular-nums ${amount < 0 ? "text-rose-600" : "text-slate-900"}`}>
-                        {fmt2(amount)}
-                      </span>
+                  {currencies.map(({ currency, demand, time, total }) => (
+                    <div key={currency}>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-500">{currency}</span>
+                        <span className={`font-semibold tabular-nums ${total < 0 ? "text-rose-600" : "text-slate-900"}`}>
+                          {fmt2(total)}
+                        </span>
+                      </div>
+                      {/* 有定存時才拆出活存／定存，沒有定存就只顯示合計 */}
+                      {Math.abs(time) >= 0.005 && (
+                        <div className="mt-1 pl-2 border-l-2 border-slate-200 space-y-0.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-slate-400">活存（可動用）</span>
+                            <span className={`tabular-nums ${demand < 0 ? "text-rose-600" : "text-slate-600"}`}>{fmt2(demand)}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-slate-400">定存</span>
+                            <span className={`tabular-nums ${time < 0 ? "text-rose-600" : "text-sky-600"}`}>{fmt2(time)}</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -510,12 +615,29 @@ export default function ForexPage() {
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
               <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">各幣別累計利息</div>
               <div className="space-y-2">
-                {Object.entries(currencyInterestTotals).map(([currency, interest]) => (
-                  <div key={currency} className="flex items-center justify-between text-sm">
-                    <span className="text-slate-600">{currency}</span>
-                    <span className="font-semibold text-emerald-600">{fmt2(interest)}</span>
-                  </div>
-                ))}
+                {Object.entries(currencyInterestTotals).map(([currency, interest]) => {
+                  const bySrc = currencyInterestBySource[currency] ?? {};
+                  const parts = (["TIME_DEPOSIT", "DEMAND", "FUND", "UNKNOWN"] as const).filter((s) => Math.abs(bySrc[s] || 0) >= 0.005);
+                  return (
+                    <div key={currency}>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-600">{currency}</span>
+                        <span className="font-semibold text-emerald-600">{fmt2(interest)}</span>
+                      </div>
+                      {/* 只有一種來源時不必再拆 */}
+                      {parts.length > 1 && (
+                        <div className="mt-1 pl-2 border-l-2 border-slate-200 space-y-0.5">
+                          {parts.map((s) => (
+                            <div key={s} className="flex items-center justify-between text-xs">
+                              <span className="text-slate-400">{INCOME_SOURCE_LABEL[s]}</span>
+                              <span className="tabular-nums text-slate-600">{fmt2(bySrc[s] || 0)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -574,6 +696,11 @@ export default function ForexPage() {
                   <option key={key} value={key}>{FLOW_OPTIONS.find((f) => f.key === key)!.label}</option>
                 ))}
               </optgroup>
+              <optgroup label="定存">
+                {TRANSFER_TYPES.map((key) => (
+                  <option key={key} value={key}>{FLOW_OPTIONS.find((f) => f.key === key)!.label}</option>
+                ))}
+              </optgroup>
             </select>
           </div>
         </div>
@@ -600,6 +727,14 @@ export default function ForexPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${meta.badgeClass}`}>{meta.label}</span>
+                      {meta.key === "INTEREST" && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                          {INCOME_SOURCE_LABEL[interestSource(inv)]}
+                        </span>
+                      )}
+                      {!inv.transferGroupId && isTimeAccount(inv) && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-50 text-sky-600">入定存</span>
+                      )}
                       <span className="text-sm font-medium text-slate-800">{inv.bankName || "(未指定銀行)"}</span>
                       {inv.currency && <span className="text-xs text-slate-400 font-mono bg-slate-100 px-1.5 py-0.5 rounded">{inv.currency}</span>}
                     </div>
@@ -613,7 +748,11 @@ export default function ForexPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    {showTwd ? (
+                    {inv.transferGroupId ? (
+                      <span className="text-sm font-semibold text-sky-600">
+                        {meta.key === "TO_TIME" ? "活存 → 定存" : "定存 → 活存"} {fmt2(Math.abs(inv.quantity || 0))} {inv.currency}
+                      </span>
+                    ) : showTwd ? (
                       <span className={`text-sm font-semibold ${inv.amount >= 0 ? "text-slate-700" : "text-red-500"}`}>
                         {inv.amount < 0 ? "-" : ""}{fmt(Math.abs(inv.amount))}
                       </span>
@@ -656,7 +795,20 @@ export default function ForexPage() {
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${INCOME_TYPES.includes(addForm.flowType) ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}>
                     收入
                   </button>
+                  <button type="button"
+                    onClick={() => setAddForm({ ...addForm, flowType: TRANSFER_TYPES[0], override: "" })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${TRANSFER_TYPES.includes(addForm.flowType) ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}>
+                    活存⇄定存
+                  </button>
                 </div>
+                {TRANSFER_TYPES.includes(addForm.flowType) && (
+                  <select value={addForm.flowType}
+                    onChange={(e) => setAddForm({ ...addForm, flowType: e.target.value as FlowType, override: "" })}
+                    className="mt-2 w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                    <option value="TO_TIME">轉入定存（活存 → 定存）</option>
+                    <option value="FROM_TIME">定存到期轉回（定存 → 活存）</option>
+                  </select>
+                )}
                 {EXPENSE_TYPES.includes(addForm.flowType) && (
                   <select value={addForm.flowType}
                     onChange={(e) => setAddForm({ ...addForm, flowType: e.target.value as FlowType, override: "" })}
@@ -818,6 +970,42 @@ export default function ForexPage() {
                 </div>
               )}
 
+              {addForm.flowType === "INTEREST" && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">利息來源</label>
+                    <select value={addForm.incomeSource}
+                      onChange={(e) => setAddForm({ ...addForm, incomeSource: e.target.value as IncomeSource })}
+                      className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                      <option value="TIME_DEPOSIT">定存利息</option>
+                      <option value="DEMAND">活存利息</option>
+                      <option value="FUND">基金配息</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">入帳到</label>
+                    <select value={addForm.forexAccount}
+                      onChange={(e) => setAddForm({ ...addForm, forexAccount: e.target.value as "DEMAND" | "TIME" })}
+                      className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                      <option value="DEMAND">活存</option>
+                      <option value="TIME">定存（利息滾入本金）</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {TRANSFER_TYPES.includes(addForm.flowType) && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    {addForm.flowType === "TO_TIME" ? "轉入定存的外幣本金" : "到期轉回活存的外幣本金"}
+                  </label>
+                  <input required type="number" min="0" step="any" value={addForm.foreignAmount}
+                    onChange={(e) => setAddForm({ ...addForm, foreignAmount: e.target.value })} placeholder="例如：300000"
+                    className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
+                  <p className="text-[11px] text-slate-400 mt-1">只在活存與定存之間搬移，該幣別總額不變；到期利息請另外新增一筆「利息收入」</p>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">備註（選填）</label>
                 <input value={addForm.note} onChange={(e) => setAddForm({ ...addForm, note: e.target.value })}
@@ -891,6 +1079,22 @@ export default function ForexPage() {
                 </div>
               )}
 
+              {TRANSFER_TYPES.includes(addForm.flowType) && (
+                <div className="bg-slate-50 rounded-xl px-4 py-3 space-y-1.5">
+                  <div className="flex justify-between text-xs text-slate-500">
+                    <span>活存</span>
+                    <span>{addForm.flowType === "TO_TIME" ? "-" : "+"}{fmt2(foreignInput)} {currencyLabel}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-slate-500">
+                    <span>定存</span>
+                    <span>{addForm.flowType === "TO_TIME" ? "+" : "-"}{fmt2(foreignInput)} {currencyLabel}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-semibold text-slate-900 pt-1.5 border-t border-slate-200">
+                    <span>{currencyLabel} 總額</span><span>不變</span>
+                  </div>
+                </div>
+              )}
+
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setShowAddModal(false)}
                   className="flex-1 py-2.5 rounded-lg text-sm font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
@@ -942,6 +1146,31 @@ export default function ForexPage() {
                   )}
                 </select>
               </div>
+              {flowMeta(editing.name).key === "INTEREST" && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">利息來源</label>
+                    <select value={editForm.incomeSource} onChange={(e) => setEditForm({ ...editForm, incomeSource: e.target.value })}
+                      className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                      <option value="">未分類</option>
+                      <option value="TIME_DEPOSIT">定存利息</option>
+                      <option value="DEMAND">活存利息</option>
+                      <option value="FUND">基金配息</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">入帳到</label>
+                    <select value={editForm.forexAccount} onChange={(e) => setEditForm({ ...editForm, forexAccount: e.target.value })}
+                      className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors">
+                      <option value="DEMAND">活存</option>
+                      <option value="TIME">定存（利息滾入本金）</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+              {editing.transferGroupId && (
+                <p className="text-[11px] text-slate-400">這是活存⇄定存轉帳，修改日期／銀行／幣別／備註會同步到另一筆；金額如需更改請刪除後重新新增。</p>
+              )}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">備註（選填）</label>
                 <input value={editForm.note} onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}

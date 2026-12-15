@@ -434,11 +434,15 @@ model Investment {
   userId        String
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   externalRef   String? // 外部來源編號（例如幣安成交編號），自動作帳用來避免重複入帳
+  forexAccount  String? // 外匯專用：這筆外幣屬於哪個帳戶，"DEMAND" 活存（空值視同活存）／"TIME" 定存
+  incomeSource  String? // 外匯利息收入專用：利息來源 "TIME_DEPOSIT" 定存利息／"DEMAND" 活存利息／"FUND" 基金配息（空值依備註推斷）
+  transferGroupId String? // 外匯活存⇄定存轉帳：同一次轉帳的兩筆（一正一負）共用此編號，刪除／編輯時一起處理
   transactionId String?        @unique
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
   @@unique([userId, externalRef])
+  @@index([transferGroupId])
 }
 
 enum InvestmentType {

@@ -20,7 +20,7 @@ export async function PUT(
   if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
 
   const { id } = await params;
-  const { name, code, quantity, note, price, broker, bankName, currency, exchangeRate, action, date, discount, fee, tax, amount } = await req.json();
+  const { name, code, quantity, note, price, broker, bankName, currency, exchangeRate, action, date, discount, fee, tax, amount, forexAccount, incomeSource } = await req.json();
 
   const existing = await prisma.investment.findFirst({
     where: { id, userId: session.user.id },
@@ -48,8 +48,28 @@ export async function PUT(
       ...(fee !== undefined ? { fee: fee !== "" && fee !== null ? parseFloat(fee) : null } : {}),
       ...(tax !== undefined ? { tax: tax !== "" && tax !== null ? parseFloat(tax) : null } : {}),
       ...(amount !== undefined ? { amount: parseFloat(amount) } : {}),
+      // 活存⇄定存轉帳的兩筆帳戶固定（一出一入），不開放改帳戶
+      ...(forexAccount !== undefined && !existing.transferGroupId
+        ? { forexAccount: forexAccount === "TIME" || forexAccount === "DEMAND" ? forexAccount : null }
+        : {}),
+      ...(incomeSource !== undefined
+        ? { incomeSource: incomeSource === "TIME_DEPOSIT" || incomeSource === "DEMAND" || incomeSource === "FUND" ? incomeSource : null }
+        : {}),
     },
   });
+
+  // 活存⇄定存轉帳：另一筆同步更新日期／銀行／幣別／備註，兩筆才不會對不上
+  if (existing.transferGroupId) {
+    await prisma.investment.updateMany({
+      where: { transferGroupId: existing.transferGroupId, userId: session.user.id, id: { not: id } },
+      data: {
+        note: note || null,
+        ...(bankName !== undefined ? { bankName: bankName || null } : {}),
+        ...(currency !== undefined ? { currency: currency || null } : {}),
+        ...(date !== undefined ? { date: new Date(date) } : {}),
+      },
+    });
+  }
 
   await logMemberActivity(
     session.user.id,
@@ -77,7 +97,12 @@ export async function DELETE(
     return NextResponse.json({ error: "這筆是暫計帳自動產生的記錄，請到「暫計帳」編輯或刪除" }, { status: 400 });
   }
 
-  await prisma.investment.delete({ where: { id } });
+  // 活存⇄定存轉帳的兩筆一起刪除，只刪一筆會讓活存／定存餘額對不上
+  if (existing.transferGroupId) {
+    await prisma.investment.deleteMany({ where: { transferGroupId: existing.transferGroupId, userId: session.user.id } });
+  } else {
+    await prisma.investment.delete({ where: { id } });
+  }
   // 自動入帳的記錄被刪除後，記下外部編號，自動作帳就不會再把它記回來
   if (existing.externalRef) {
     const ref = existing.externalRef.split("#")[0];
