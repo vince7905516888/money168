@@ -198,6 +198,26 @@ export default function ForexPage() {
     return acc;
   }, {} as Record<string, number>);
 
+  // 各銀行目前持有的外幣餘額（以原幣別計，不換算台幣）：quantity 已含正負號（流入為正、流出為負），
+  // 依「銀行 × 幣別」加總即為目前餘額；餘額為 0 的幣別不顯示
+  const bankCurrencyBalances = (() => {
+    const map: Record<string, Record<string, number>> = {};
+    for (const i of investments) {
+      if (!i.currency) continue;
+      const bank = i.bankName?.trim() || "未指定銀行";
+      (map[bank] ||= {})[i.currency] = (map[bank][i.currency] || 0) + (i.quantity || 0);
+    }
+    return Object.entries(map)
+      .map(([bank, byCur]) => ({
+        bank,
+        currencies: Object.entries(byCur)
+          .filter(([, amt]) => Math.abs(amt) >= 0.005)
+          .sort(([a], [b]) => a.localeCompare(b)),
+      }))
+      .filter((b) => b.currencies.length > 0)
+      .sort((a, b) => a.bank.localeCompare(b.bank, "zh-TW"));
+  })();
+
   // 各幣別累計手續費（例如調帳轉入基金時的轉帳手續費，以外幣計）
   const currencyFeeTotals = investments.reduce((acc, i) => {
     if (i.currency && i.fee) {
@@ -449,6 +469,30 @@ export default function ForexPage() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 各銀行外幣餘額（原幣別，不換算台幣） */}
+      {bankCurrencyBalances.length > 0 && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm mb-8">
+          <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">各銀行外幣餘額（原幣別）</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {bankCurrencyBalances.map(({ bank, currencies }) => (
+              <div key={bank} className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+                <div className="text-sm font-semibold text-slate-800 mb-2">{bank}</div>
+                <div className="space-y-1.5">
+                  {currencies.map(([currency, amount]) => (
+                    <div key={currency} className="flex items-center justify-between text-sm">
+                      <span className="text-slate-500">{currency}</span>
+                      <span className={`font-semibold tabular-nums ${amount < 0 ? "text-rose-600" : "text-slate-900"}`}>
+                        {fmt2(amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
