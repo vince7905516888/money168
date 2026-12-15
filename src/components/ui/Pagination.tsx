@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface PaginationProps {
   page: number;
@@ -33,8 +34,7 @@ export default function Pagination({ page, pageCount, totalCount, onPageChange }
           下一頁
         </button>
         <div className="flex items-center gap-1 ml-1">
-          <input
-            type="number" min={1} max={pageCount} value={jumpValue}
+          <NumberInput min={1} max={pageCount} value={jumpValue}
             onChange={(e) => setJumpValue(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); jump(); } }}
             placeholder="頁數"

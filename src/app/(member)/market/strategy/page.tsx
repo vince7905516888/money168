@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import { computeHoldings, type HoldingInput } from "@/lib/stock-holdings";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface StrategyRow {
   id: string;
@@ -403,8 +404,7 @@ export default function StrategyPage() {
 
   const numCol = (row: StrategyRow, field: keyof StrategyRow, placeholder: string, width = "w-16") => (
     <td className="px-0.5 py-0.5 border-b border-slate-50">
-      <input
-        type="number"
+      <NumberInput
         step="any"
         value={row[field]}
         placeholder={placeholder}
@@ -668,8 +668,7 @@ export default function StrategyPage() {
                       </td>
                       {BATCH_FIELDS.slice(0, visibleBatchCount).map((field) => (
                         <td key={field} className="px-0.5 py-0.5 border-b border-slate-50">
-                          <input
-                            type="number"
+                          <NumberInput
                             step="any"
                             value={row[field]}
                             placeholder="-"
@@ -729,7 +728,7 @@ export default function StrategyPage() {
                   {strategyForm.ratios.map((r, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <span className="text-xs text-slate-400 w-14 shrink-0">第 {i + 1} 次</span>
-                      <input required type="number" min="0" step="any" value={r}
+                      <NumberInput required min="0" step="any" value={r}
                         onChange={(e) => updateRatioField(i, e.target.value)}
                         placeholder="比例"
                         className="flex-1 border border-slate-200 rounded-lg px-3.5 py-2 text-sm focus:border-indigo-400 transition-colors" />

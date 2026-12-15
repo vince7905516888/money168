@@ -6,6 +6,7 @@ import { authFetch } from "@/lib/api-fetch";
 import PickerWithAdd from "@/components/ui/PickerWithAdd";
 import Pagination from "@/components/ui/Pagination";
 import TransferSide, { type PaymentMethod } from "@/components/finance/TransferSide";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface BankSummary {
   name: string;
@@ -662,7 +663,7 @@ export default function BanksPage() {
                   <div className="grid grid-cols-3 gap-3">
                     <div className="col-span-2">
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                      <input required type="number" min="0" step="any" value={form.amount}
+                      <NumberInput required min="0" step="any" value={form.amount}
                         onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
@@ -676,7 +677,7 @@ export default function BanksPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                    <input required type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    <input required type="date" max="9999-12-31" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
                 </>
@@ -690,7 +691,7 @@ export default function BanksPage() {
                   <div className="grid grid-cols-3 gap-3">
                     <div className="col-span-2">
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                      <input required type="number" min="0" step="any" value={form.amount}
+                      <NumberInput required min="0" step="any" value={form.amount}
                         onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
@@ -704,7 +705,7 @@ export default function BanksPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                    <input required type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    <input required type="date" max="9999-12-31" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
                   <div>

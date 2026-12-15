@@ -228,14 +228,14 @@ export default function ReportsPage() {
                 ))}
               </select>
               <input
-                type="date"
+                type="date" max="9999-12-31"
                 value={logFilters.from}
                 onChange={(e) => setLogFilters((f) => ({ ...f, from: e.target.value }))}
                 className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 bg-white"
               />
               <span className="text-slate-400 self-center text-sm">至</span>
               <input
-                type="date"
+                type="date" max="9999-12-31"
                 value={logFilters.to}
                 onChange={(e) => setLogFilters((f) => ({ ...f, to: e.target.value }))}
                 className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 bg-white"

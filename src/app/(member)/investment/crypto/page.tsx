@@ -6,6 +6,7 @@ import { getTodayTW } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
 import { remainingHoldingsByAmount, suspenseOpenCost, isCryptoDividend } from "@/lib/stock-holdings";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface Investment {
   id: string;
@@ -1284,7 +1285,7 @@ export default function CryptoPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">數量（{SUSPENSE_CODE}）</label>
-                  <input required type="number" min="0" step="any" value={suspenseForm.quantity}
+                  <NumberInput required min="0" step="any" value={suspenseForm.quantity}
                     disabled={!!suspenseModal.editing}
                     onChange={(e) => setSuspenseForm({ ...suspenseForm, quantity: e.target.value })} placeholder="例如：500"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors disabled:bg-slate-50 disabled:text-slate-400" />
@@ -1294,7 +1295,7 @@ export default function CryptoPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                  <input required type="date" value={suspenseForm.date}
+                  <input required type="date" max="9999-12-31" value={suspenseForm.date}
                     onChange={(e) => setSuspenseForm({ ...suspenseForm, date: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -1494,7 +1495,7 @@ export default function CryptoPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">{addForm.mode === "DIVIDEND" ? "配息日期" : addForm.mode === "DEPOSIT" ? "入金日期" : addForm.mode === "ADJUST" ? "調帳日期" : addForm.mode === "TRANSFER" ? "轉移日期" : addForm.mode === "SWAP" ? "兌換日期" : "交易日期"}</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -1544,7 +1545,7 @@ export default function CryptoPage() {
                 <>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">入金金額（台幣）</label>
-                      <input required type="number" min="0" step="any" value={addForm.depositAmount}
+                      <NumberInput required min="0" step="any" value={addForm.depositAmount}
                         onChange={(e) => setAddForm({ ...addForm, depositAmount: e.target.value })} placeholder="例如：10000"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                       <p className="text-[11px] text-slate-400 mt-1">目前交易所台幣餘額：{fmt(twdBalance)}</p>
@@ -1574,7 +1575,7 @@ export default function CryptoPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">換出數量</label>
-                      <input required type="number" min="0" step="any" value={addForm.swapFromQty}
+                      <NumberInput required min="0" step="any" value={addForm.swapFromQty}
                         onChange={(e) => setAddForm({ ...addForm, swapFromQty: e.target.value })}
                         placeholder={swapFromHolding ? `最多 ${fmtQty(swapFromHolding.quantity)}` : "例如：1"}
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -1592,14 +1593,14 @@ export default function CryptoPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">換到數量</label>
-                      <input required type="number" min="0" step="any" value={addForm.swapToQty}
+                      <NumberInput required min="0" step="any" value={addForm.swapToQty}
                         onChange={(e) => setAddForm({ ...addForm, swapToQty: e.target.value })} placeholder="交易所顯示收到的數量"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填，{swapToCode || "換到的幣"}）</label>
-                    <input type="number" min="0" step="any" value={addForm.swapFee}
+                    <NumberInput min="0" step="any" value={addForm.swapFee}
                       onChange={(e) => setAddForm({ ...addForm, swapFee: e.target.value })} placeholder="例如：0.1"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     <p className="text-[11px] text-slate-400 mt-1">從你輸入的換到數量扣除，實際入帳 = 換到數量 − 手續費</p>
@@ -1679,14 +1680,14 @@ export default function CryptoPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">轉出數量</label>
-                      <input required type="number" min="0" step="any" value={addForm.quantity}
+                      <NumberInput required min="0" step="any" value={addForm.quantity}
                         onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })}
                         placeholder={addForm.transferFrom ? `最多 ${fmtQty(transferSourceQty)}` : "例如：100"}
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填，以幣計）</label>
-                      <input type="number" min="0" step="any" value={addForm.transferFee}
+                      <NumberInput min="0" step="any" value={addForm.transferFee}
                         onChange={(e) => setAddForm({ ...addForm, transferFee: e.target.value })} placeholder="例如：1"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
@@ -1728,7 +1729,7 @@ export default function CryptoPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">{isTwdAdjust ? "交易所實際台幣餘額" : "交易所實際持有數量"}</label>
-                    <input required type="number" min="0" step="any" value={addForm.adjustActual}
+                    <NumberInput required min="0" step="any" value={addForm.adjustActual}
                       onChange={(e) => setAddForm({ ...addForm, adjustActual: e.target.value })}
                       placeholder={adjustHolding ? `帳上 ${isTwdAdjust ? fmt(adjustHolding.quantity) : fmtQty(adjustHolding.quantity)}` : "先選擇幣種"}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -1776,7 +1777,7 @@ export default function CryptoPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">配息數量</label>
-                      <input required type="number" min="0" step="any" value={addForm.quantity}
+                      <NumberInput required min="0" step="any" value={addForm.quantity}
                         onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })} placeholder="例如：1.25"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
@@ -1831,13 +1832,13 @@ export default function CryptoPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">數量</label>
-                  <input required type="number" min="0" step="any" value={addForm.quantity}
+                  <NumberInput required min="0" step="any" value={addForm.quantity}
                     onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })} placeholder="例如：0.5"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">單價（選填，{quote === "USDT" ? "USDT" : "台幣"}）</label>
-                  <input type="number" min="0" step="any" value={addForm.price}
+                  <NumberInput min="0" step="any" value={addForm.price}
                     onChange={(e) => setAddForm({ ...addForm, price: e.target.value })} placeholder={autoPrice > 0 ? `留空用平均成本 ${fmt2(autoPrice)}` : "留空用平均成本"}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -1845,7 +1846,7 @@ export default function CryptoPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填，{buyFeeInUsdt || quote === "USDT" ? "USDT" : "台幣"}）</label>
-                <input type="number" min="0" step="any" value={addForm.fee}
+                <NumberInput min="0" step="any" value={addForm.fee}
                   onChange={(e) => setAddForm({ ...addForm, fee: e.target.value })} placeholder="例如：0.5"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 {buyFeeInUsdt && (
@@ -1863,7 +1864,7 @@ export default function CryptoPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">總金額（選填，{quote === "USDT" ? "USDT" : "台幣"}）</label>
-                <input type="number" min="0" step="any" value={addForm.override}
+                <NumberInput min="0" step="any" value={addForm.override}
                   onChange={(e) => setAddForm({ ...addForm, override: e.target.value })}
                   placeholder={`試算為 ${fmtQuote(calcSubtotal)}，如與交易所實際金額不同可在此輸入覆蓋`}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -1963,7 +1964,7 @@ export default function CryptoPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">交易日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
@@ -1987,13 +1988,13 @@ export default function CryptoPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">數量（選填）</label>
-                <input type="number" step="any" value={editForm.quantity}
+                <NumberInput step="any" value={editForm.quantity}
                   onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })} placeholder="例如：0.5"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">投入金額</label>
-                <input required type="number" step="any" value={editForm.amount}
+                <NumberInput required step="any" value={editForm.amount}
                   onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })} placeholder="例如：50000"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 <p className="text-[11px] text-slate-400 mt-1">因手續費／進位導致與實際金額有落差時，可直接在此修正（賣出記錄請填負數）</p>

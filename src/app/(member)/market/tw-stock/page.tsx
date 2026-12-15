@@ -25,6 +25,7 @@ import { computeStockPrediction } from "@/lib/stock-prediction";
 import type { StockNewsItem } from "@/lib/tw-stock-news";
 import { findSwingLevels, type SwingLevel } from "@/lib/support-resistance";
 import { useWatchlistAlerts } from "@/lib/use-watchlist-alerts";
+import NumberInput from "@/components/ui/NumberInput";
 
 const SYNC_ID = "tw-stock-charts";
 
@@ -1727,8 +1728,7 @@ export default function TwStockPage() {
             <h3 className="text-sm font-semibold text-slate-700">期貨三大法人未平倉每日紀錄（臺股期貨）</h3>
             <form onSubmit={applyFuturesDays} className="flex items-center gap-1.5">
               <span className="text-xs text-slate-400">查看天數</span>
-              <input
-                type="number"
+              <NumberInput
                 min={1}
                 max={365}
                 value={futuresDaysInput}
@@ -2805,8 +2805,7 @@ export default function TwStockPage() {
               </div>
               <form onSubmit={applyRankingLimit} className="flex items-center gap-1.5">
                 <span className="text-xs text-slate-400">前</span>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   max={100}
                   value={rankingLimitInput}

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { authFetch } from "@/lib/api-fetch";
+import NumberInput from "@/components/ui/NumberInput";
 
 // 拍照記帳：拍發票／收據／訂單截圖 → AI 辨識 → 確認欄位、選付款方式 → 寫入
 // 信用卡記到負債表（/api/debts），銀行記到銀行資金管理、現金記到收支記錄（/api/transactions），
@@ -372,7 +373,7 @@ export default function ReceiptPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                  <input type="date" value={single.date} onChange={(e) => updateOrder(single.key, { date: e.target.value })} className={input} />
+                  <input type="date" max="9999-12-31" value={single.date} onChange={(e) => updateOrder(single.key, { date: e.target.value })} className={input} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">分類</label>
@@ -388,7 +389,7 @@ export default function ReceiptPage() {
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                  <input type="number" min="0" step="any" value={single.amount} onChange={(e) => updateOrder(single.key, { amount: e.target.value })} className={input} />
+                  <NumberInput min="0" step="any" value={single.amount} onChange={(e) => updateOrder(single.key, { amount: e.target.value })} className={input} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">幣別</label>
@@ -443,7 +444,7 @@ export default function ReceiptPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                  <input type="date" value={shared.date} onChange={(e) => setShared({ ...shared, date: e.target.value })} className={input} />
+                  <input type="date" max="9999-12-31" value={shared.date} onChange={(e) => setShared({ ...shared, date: e.target.value })} className={input} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">分類</label>
@@ -469,7 +470,7 @@ export default function ReceiptPage() {
                     <div className="grid grid-cols-6 gap-2">
                       <input value={o.title} onChange={(e) => updateOrder(o.key, { title: e.target.value })} placeholder="店家" className={`${input} col-span-2`} />
                       <input value={o.items} onChange={(e) => updateOrder(o.key, { items: e.target.value })} placeholder="品項" className={`${input} col-span-3`} />
-                      <input type="number" min="0" step="any" value={o.amount} onChange={(e) => updateOrder(o.key, { amount: e.target.value })} placeholder="金額" className={`${input} col-span-1 px-2`} />
+                      <NumberInput min="0" step="any" value={o.amount} onChange={(e) => updateOrder(o.key, { amount: e.target.value })} placeholder="金額" className={`${input} col-span-1 px-2`} />
                     </div>
                   </div>
                 ))}
@@ -527,12 +528,12 @@ export default function ReceiptPage() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1">匯率（1 {singleCurrency} = ? 台幣）</label>
-                        <input type="number" min="0" step="any" value={fx.rate} onChange={(e) => setFx({ ...fx, rate: e.target.value })}
+                        <NumberInput min="0" step="any" value={fx.rate} onChange={(e) => setFx({ ...fx, rate: e.target.value })}
                           placeholder={savedRates[singleCurrency] ? `已儲存 ${savedRates[singleCurrency]}` : "請輸入匯率"} className={input} />
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1">國外交易手續費（%）</label>
-                        <input type="number" min="0" step="any" value={fx.feePct} onChange={(e) => setFx({ ...fx, feePct: e.target.value })} className={input} />
+                        <NumberInput min="0" step="any" value={fx.feePct} onChange={(e) => setFx({ ...fx, feePct: e.target.value })} className={input} />
                       </div>
                     </div>
                     <div className="flex justify-between text-sm">
@@ -541,7 +542,7 @@ export default function ReceiptPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-600 mb-1">實際台幣金額（帳單或 App 通知，有的話直接填）</label>
-                      <input type="number" min="0" step="any" value={fx.twd} onChange={(e) => setFx({ ...fx, twd: e.target.value })}
+                      <NumberInput min="0" step="any" value={fx.twd} onChange={(e) => setFx({ ...fx, twd: e.target.value })}
                         placeholder={fxRate > 0 ? `留空就用估算 ${twdEstimate.toLocaleString()}` : "例如：258"} className={input} />
                     </div>
                     <p className="text-xs font-semibold text-indigo-600">會記到負債表：NT${cardTwd > 0 ? cardTwd.toLocaleString() : "—"}（{twdActual > 0 ? "實際金額" : "估算，帳單出來後可到負債表更正"}）</p>

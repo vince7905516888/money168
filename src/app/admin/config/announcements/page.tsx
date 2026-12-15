@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAdminTheme, ADMIN_THEMES } from "@/components/layout/AdminThemeContext";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface MarqueeItem {
   id: string;
@@ -269,7 +270,7 @@ export default function AnnouncementsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">排序（數字越小越前面）</label>
-                <input type="number" value={marqueeForm.order} onChange={(e) => setMarqueeForm({ ...marqueeForm, order: e.target.value })}
+                <NumberInput value={marqueeForm.order} onChange={(e) => setMarqueeForm({ ...marqueeForm, order: e.target.value })}
                   className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3.5 py-2.5 text-sm text-slate-50 focus:border-indigo-500 transition-colors" />
               </div>
               <div className="flex gap-2 pt-2">
@@ -295,7 +296,7 @@ export default function AnnouncementsPage() {
             <form onSubmit={handleSaveHighlight} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">日期 <span className="text-red-400">*</span></label>
-                <input required type="date" value={highlightForm.date} onChange={(e) => setHighlightForm({ ...highlightForm, date: e.target.value })}
+                <input required type="date" max="9999-12-31" value={highlightForm.date} onChange={(e) => setHighlightForm({ ...highlightForm, date: e.target.value })}
                   className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3.5 py-2.5 text-sm text-slate-50 focus:border-indigo-500 transition-colors" />
               </div>
               <div>

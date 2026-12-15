@@ -90,14 +90,14 @@ export default function MemberActivityLogPage() {
           ))}
         </select>
         <input
-          type="date"
+          type="date" max="9999-12-31"
           value={filters.from}
           onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value }))}
           className="border border-slate-700 bg-slate-800 text-slate-200 rounded-lg px-3 py-2 text-sm"
         />
         <span className="text-slate-500 self-center text-sm">至</span>
         <input
-          type="date"
+          type="date" max="9999-12-31"
           value={filters.to}
           onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))}
           className="border border-slate-700 bg-slate-800 text-slate-200 rounded-lg px-3 py-2 text-sm"

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import { computeHoldings, remainingCostByExchange, remainingHoldingsByExchange, dividendMarketValue, suspenseOpenCost } from "@/lib/stock-holdings";
+import NumberInput from "@/components/ui/NumberInput";
 
 type InvestmentType = "STOCK" | "USSTOCK" | "FUND" | "FOREX" | "CRYPTO" | "GOLD" | "REALESTATE" | "INSURANCE";
 
@@ -403,8 +404,7 @@ export default function InvestmentOverviewPage() {
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs text-slate-400">匯率</span>
-                    <input
-                      type="number" min="0" step="any" value={rateStr}
+                    <NumberInput min="0" step="any" value={rateStr}
                       onChange={(e) => handleRateChange(currency, e.target.value)}
                       onBlur={() => handleRateBlur(currency)}
                       placeholder="0"
@@ -443,8 +443,7 @@ export default function InvestmentOverviewPage() {
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs text-slate-400">匯率</span>
-                    <input
-                      type="number" min="0" step="any" value={rateStr}
+                    <NumberInput min="0" step="any" value={rateStr}
                       onChange={(e) => handleRateChange(currency, e.target.value)}
                       onBlur={() => handleRateBlur(currency)}
                       placeholder="0"
@@ -493,8 +492,7 @@ export default function InvestmentOverviewPage() {
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs text-slate-400">匯率</span>
-                    <input
-                      type="number" min="0" step="any" value={rateStr}
+                    <NumberInput min="0" step="any" value={rateStr}
                       onChange={(e) => handleRateChange(currency, e.target.value)}
                       onBlur={() => handleRateBlur(currency)}
                       placeholder="0"
@@ -533,8 +531,7 @@ export default function InvestmentOverviewPage() {
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs text-slate-400">匯率</span>
-                    <input
-                      type="number" min="0" step="any" value={rateStr}
+                    <NumberInput min="0" step="any" value={rateStr}
                       onChange={(e) => handleRateChange(currency, e.target.value)}
                       onBlur={() => handleRateBlur(currency)}
                       placeholder="0"

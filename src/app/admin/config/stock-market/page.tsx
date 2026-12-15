@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAdminTheme, ADMIN_THEMES } from "@/components/layout/AdminThemeContext";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface SignalRule {
   id: string;
@@ -352,7 +353,7 @@ export default function StockMarketSettingsPage() {
               <label className="block text-xs text-slate-400 mb-1">日期</label>
               <input
                 required
-                type="date"
+                type="date" max="9999-12-31"
                 value={futuresForm.date}
                 onChange={(e) => setFuturesForm((f) => ({ ...f, date: e.target.value }))}
                 className="border border-slate-700 bg-slate-900 text-slate-200 rounded-lg px-3 py-2 text-sm"
@@ -382,9 +383,8 @@ export default function StockMarketSettingsPage() {
                   <tr key={item}>
                     <td className="py-1.5 pr-4 text-slate-300">{item}</td>
                     <td className="py-1.5 pr-4">
-                      <input
+                      <NumberInput
                         required
-                        type="number"
                         value={futuresForm[item].long}
                         onChange={(e) =>
                           setFuturesForm((f) => ({ ...f, [item]: { ...f[item], long: e.target.value } }))
@@ -393,9 +393,8 @@ export default function StockMarketSettingsPage() {
                       />
                     </td>
                     <td className="py-1.5 pr-4">
-                      <input
+                      <NumberInput
                         required
-                        type="number"
                         value={futuresForm[item].short}
                         onChange={(e) =>
                           setFuturesForm((f) => ({ ...f, [item]: { ...f[item], short: e.target.value } }))
@@ -600,7 +599,7 @@ export default function StockMarketSettingsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1.5">門檻價格 <span className="text-red-400">*</span></label>
-                  <input required type="number" min="0" step="any" value={ruleForm.value} onChange={(e) => setRuleForm({ ...ruleForm, value: e.target.value })}
+                  <NumberInput required min="0" step="any" value={ruleForm.value} onChange={(e) => setRuleForm({ ...ruleForm, value: e.target.value })}
                     placeholder="例如：600"
                     className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3.5 py-2.5 text-sm text-slate-50 placeholder:text-slate-500 focus:border-indigo-500 transition-colors" />
                 </div>
@@ -653,7 +652,7 @@ export default function StockMarketSettingsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1.5">門檻價格</label>
-                  <input required type="number" min="0" step="any" value={editRuleForm.value} onChange={(e) => setEditRuleForm({ ...editRuleForm, value: e.target.value })}
+                  <NumberInput required min="0" step="any" value={editRuleForm.value} onChange={(e) => setEditRuleForm({ ...editRuleForm, value: e.target.value })}
                     className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3.5 py-2.5 text-sm text-slate-50 focus:border-indigo-500 transition-colors" />
                 </div>
               </div>
@@ -698,7 +697,7 @@ export default function StockMarketSettingsPage() {
                   {martingaleForm.ratios.map((r, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <span className="text-xs text-slate-500 w-14 shrink-0">第 {i + 1} 次</span>
-                      <input required type="number" min="0" step="any" value={r}
+                      <NumberInput required min="0" step="any" value={r}
                         onChange={(e) => updateRatioField(setMartingaleForm, i, e.target.value)}
                         placeholder="比例"
                         className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3.5 py-2 text-sm text-slate-50 focus:border-indigo-500 transition-colors" />
@@ -758,7 +757,7 @@ export default function StockMarketSettingsPage() {
                   {editMartingaleForm.ratios.map((r, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <span className="text-xs text-slate-500 w-14 shrink-0">第 {i + 1} 次</span>
-                      <input required type="number" min="0" step="any" value={r}
+                      <NumberInput required min="0" step="any" value={r}
                         onChange={(e) => updateRatioField(setEditMartingaleForm, i, e.target.value)}
                         className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3.5 py-2 text-sm text-slate-50 focus:border-indigo-500 transition-colors" />
                       <button type="button" onClick={() => removeRatioField(setEditMartingaleForm, i)}

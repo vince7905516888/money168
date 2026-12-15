@@ -6,6 +6,7 @@ import { computeHoldings } from "@/lib/stock-holdings";
 import { getTodayTW, monthRange } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface Investment {
   id: string;
@@ -625,7 +626,7 @@ export default function UsStockPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">{addForm.mode === "COST_ADJUST" ? "調整日期" : "交易日期"}</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -657,7 +658,7 @@ export default function UsStockPage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
                       調整金額（從投入成本中扣除，選填{addForm.code ? `，${addForm.currency}` : ""}）
                     </label>
-                    <input type="number" min="0" step="any" value={addForm.costAdjustAmount}
+                    <NumberInput min="0" step="any" value={addForm.costAdjustAmount}
                       onChange={(e) => setAddForm({ ...addForm, costAdjustAmount: e.target.value })} placeholder="例如：50"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
@@ -675,7 +676,7 @@ export default function UsStockPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">配股股數（增加股數，選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.costAdjustQuantity}
+                    <NumberInput min="0" step="any" value={addForm.costAdjustQuantity}
                       onChange={(e) => setAddForm({ ...addForm, costAdjustQuantity: e.target.value })} placeholder="例如：1"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
@@ -740,13 +741,13 @@ export default function UsStockPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">股數</label>
-                  <input required type="number" min="0" step="any" value={addForm.quantity}
+                  <NumberInput required min="0" step="any" value={addForm.quantity}
                     onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })} placeholder="例如：10"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">每股價格</label>
-                  <input required type="number" min="0" step="any" value={addForm.price}
+                  <NumberInput required min="0" step="any" value={addForm.price}
                     onChange={(e) => setAddForm({ ...addForm, price: e.target.value })} placeholder="例如：190"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -754,7 +755,7 @@ export default function UsStockPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填）</label>
-                <input type="number" min="0" step="any" value={addForm.fee}
+                <NumberInput min="0" step="any" value={addForm.fee}
                   onChange={(e) => setAddForm({ ...addForm, fee: e.target.value })} placeholder="例如：0"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 <p className="text-[11px] text-slate-400 mt-1">美股/複委託的手續費計算方式券商各不相同，直接填實際金額</p>
@@ -768,7 +769,7 @@ export default function UsStockPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">調帳金額（選填）</label>
-                <input type="number" min="0" step="any" value={addForm.adjustAmount}
+                <NumberInput min="0" step="any" value={addForm.adjustAmount}
                   onChange={(e) => setAddForm({ ...addForm, adjustAmount: e.target.value })}
                   placeholder={`試算為 ${calcSubtotal.toFixed(2)}，如與實際金額不同可在此輸入覆蓋`}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -828,7 +829,7 @@ export default function UsStockPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">交易日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
@@ -862,7 +863,7 @@ export default function UsStockPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">股數（選填）</label>
-                <input type="number" step="any" value={editForm.quantity}
+                <NumberInput step="any" value={editForm.quantity}
                   onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })} placeholder="例如：10"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>

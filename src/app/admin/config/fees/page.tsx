@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAdminTheme, ADMIN_THEMES } from "@/components/layout/AdminThemeContext";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface FeeSetting {
   id: string;
@@ -175,8 +176,7 @@ export default function FeeSettingsPage() {
             <form onSubmit={handleSave} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">費率 (%)</label>
-                <input
-                  type="number"
+                <NumberInput
                   step="any"
                   min="0"
                   value={editForm.rate}
@@ -187,8 +187,7 @@ export default function FeeSettingsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">固定費用（元）</label>
-                <input
-                  type="number"
+                <NumberInput
                   step="1"
                   min="0"
                   value={editForm.fixedAmount}
@@ -255,8 +254,7 @@ export default function FeeSettingsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">費率 (%)</label>
-                <input
-                  type="number"
+                <NumberInput
                   step="any"
                   min="0"
                   value={addForm.rate}
@@ -267,8 +265,7 @@ export default function FeeSettingsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">固定費用（元）</label>
-                <input
-                  type="number"
+                <NumberInput
                   step="1"
                   min="0"
                   value={addForm.fixedAmount}

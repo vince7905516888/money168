@@ -6,6 +6,7 @@ import { computeStockLedger, NO_REALIZE_NOTE, type SaleResult } from "@/lib/stoc
 import { getTodayTW, monthRange } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface Investment {
   id: string;
@@ -960,12 +961,12 @@ export default function StockPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">實際股數</label>
-                <input type="number" min="0" step="any" value={calibForm.quantity} onChange={(e) => setCalibForm({ ...calibForm, quantity: e.target.value })}
+                <NumberInput min="0" step="any" value={calibForm.quantity} onChange={(e) => setCalibForm({ ...calibForm, quantity: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">實際總成本</label>
-                <input type="number" min="0" step="any" value={calibForm.cost} onChange={(e) => setCalibForm({ ...calibForm, cost: e.target.value })}
+                <NumberInput min="0" step="any" value={calibForm.cost} onChange={(e) => setCalibForm({ ...calibForm, cost: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
             </div>
@@ -1025,7 +1026,7 @@ export default function StockPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">{addForm.mode === "COST_ADJUST" ? "調整日期" : "申購日期"}</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -1102,7 +1103,7 @@ export default function StockPage() {
                 <>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">調整金額（從投入成本中扣除，選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.costAdjustAmount}
+                    <NumberInput min="0" step="any" value={addForm.costAdjustAmount}
                       onChange={(e) => setAddForm({ ...addForm, costAdjustAmount: e.target.value })} placeholder="例如：5000"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
@@ -1120,7 +1121,7 @@ export default function StockPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">配股股數（增加股數，選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.costAdjustQuantity}
+                    <NumberInput min="0" step="any" value={addForm.costAdjustQuantity}
                       onChange={(e) => setAddForm({ ...addForm, costAdjustQuantity: e.target.value })} placeholder="例如：100"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     <p className="text-[11px] text-slate-400 mt-1">配股、增資配發等免成本增加的股數，填了會直接加到這檔的合計股數</p>
@@ -1133,13 +1134,13 @@ export default function StockPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">股數</label>
-                      <input required type="number" min="0" step="any" value={addForm.quantity}
+                      <NumberInput required min="0" step="any" value={addForm.quantity}
                         onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })} placeholder="例如：1000"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">每股價格</label>
-                      <input required type="number" min="0" step="any" value={addForm.price}
+                      <NumberInput required min="0" step="any" value={addForm.price}
                         onChange={(e) => setAddForm({ ...addForm, price: e.target.value })} placeholder="例如：600"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
@@ -1148,14 +1149,14 @@ export default function StockPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費率 (%)</label>
-                      <input type="number" min="0" step="any" value={addForm.feeRate}
+                      <NumberInput min="0" step="any" value={addForm.feeRate}
                         onChange={(e) => setAddForm({ ...addForm, feeRate: e.target.value })}
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                       <p className="text-[11px] text-slate-400 mt-1">預設帶入後台「手續費設定」</p>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">券商折扣</label>
-                      <input type="number" min="0" max="1" step="0.01" value={addForm.discount}
+                      <NumberInput min="0" max="1" step="0.01" value={addForm.discount}
                         onChange={(e) => setAddForm({ ...addForm, discount: e.target.value })} placeholder="例如 6 折請輸入 0.6"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                       <p className="text-[11px] text-slate-400 mt-1">1 = 無折扣，0.6 = 6 折</p>
@@ -1164,7 +1165,7 @@ export default function StockPage() {
 
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費金額（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.feeAmount}
+                    <NumberInput min="0" step="any" value={addForm.feeAmount}
                       onChange={(e) => setAddForm({ ...addForm, feeAmount: e.target.value })}
                       placeholder={`留空則用費率試算為 ${fmt(calcFee)}`}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -1175,14 +1176,14 @@ export default function StockPage() {
                     <>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">證券交易稅率 (%)</label>
-                        <input type="number" min="0" step="any" value={addForm.taxRate}
+                        <NumberInput min="0" step="any" value={addForm.taxRate}
                           onChange={(e) => setAddForm({ ...addForm, taxRate: e.target.value })}
                           className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                         <p className="text-[11px] text-slate-400 mt-1">僅賣出課徵，預設 0.3%</p>
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">證券交易稅金額（選填）</label>
-                        <input type="number" min="0" step="any" value={addForm.taxAmount}
+                        <NumberInput min="0" step="any" value={addForm.taxAmount}
                           onChange={(e) => setAddForm({ ...addForm, taxAmount: e.target.value })}
                           placeholder={`留空則用稅率試算為 ${fmt(calcTax)}`}
                           className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -1241,7 +1242,7 @@ export default function StockPage() {
                 <>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">調帳金額（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.adjustAmount}
+                    <NumberInput min="0" step="any" value={addForm.adjustAmount}
                       onChange={(e) => setAddForm({ ...addForm, adjustAmount: e.target.value })}
                       placeholder={`試算為 ${fmt(calcSubtotal)}，如與實際金額不同可在此輸入覆蓋`}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -1285,7 +1286,7 @@ export default function StockPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1">交割日</label>
-                        <input type="date" value={settleDate || settlementDate(addForm.date)} disabled={!settleBank}
+                        <input type="date" max="9999-12-31" value={settleDate || settlementDate(addForm.date)} disabled={!settleBank}
                           onChange={(e) => setSettleDate(e.target.value)}
                           className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white focus:border-indigo-400 transition-colors disabled:bg-slate-50 disabled:text-slate-400" />
                       </div>
@@ -1334,7 +1335,7 @@ export default function StockPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">申購日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
@@ -1358,7 +1359,7 @@ export default function StockPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">股數（選填）</label>
-                <input type="number" step="any" value={editForm.quantity}
+                <NumberInput step="any" value={editForm.quantity}
                   onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })} placeholder="例如：1000"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>

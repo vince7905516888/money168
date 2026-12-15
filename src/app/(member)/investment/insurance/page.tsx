@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import { getTodayTW } from "@/lib/date";
 import Pagination from "@/components/ui/Pagination";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface Investment {
   id: string;
@@ -285,7 +286,7 @@ export default function InsurancePage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -311,7 +312,7 @@ export default function InsurancePage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                <input required type="number" min="0" step="any" value={addForm.amount}
+                <NumberInput required min="0" step="any" value={addForm.amount}
                   onChange={(e) => setAddForm({ ...addForm, amount: e.target.value })} placeholder="例如：50000"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -357,7 +358,7 @@ export default function InsurancePage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
@@ -377,7 +378,7 @@ export default function InsurancePage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                <input required type="number" step="any" value={editForm.amount}
+                <NumberInput required step="any" value={editForm.amount}
                   onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })} placeholder="例如：50000"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 <p className="text-[11px] text-slate-400 mt-1">領回記錄請填負數</p>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAdminTheme, ADMIN_THEMES } from "@/components/layout/AdminThemeContext";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface PointUser {
   id: string;
@@ -88,8 +89,7 @@ export default function PointsQueryPage() {
                 <div className="col-span-4 text-sm text-slate-400">{u.email}</div>
                 <div className="col-span-2 text-center text-sm font-semibold text-amber-400">{u.points}</div>
                 <div className="col-span-2 flex justify-end items-center gap-2">
-                  <input
-                    type="number"
+                  <NumberInput
                     value={editValues[u.id] ?? ""}
                     onChange={(e) => setEditValues((prev) => ({ ...prev, [u.id]: e.target.value }))}
                     className="w-20 bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-slate-50 text-right focus:border-indigo-500 transition-colors"

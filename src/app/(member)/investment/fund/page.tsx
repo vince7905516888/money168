@@ -5,6 +5,7 @@ import { authFetch } from "@/lib/api-fetch";
 import { getTodayTW } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
+import NumberInput from "@/components/ui/NumberInput";
 
 interface Investment {
   id: string;
@@ -463,8 +464,7 @@ export default function FundPage() {
                   </div>
                   <div className="flex items-center justify-end gap-3 mt-1.5">
                     <label className="text-xs text-slate-400 shrink-0">目前淨值</label>
-                    <input
-                      type="number" min="0" step="any"
+                    <NumberInput min="0" step="any"
                       value={navInputs[key] ?? ""}
                       onChange={(e) => handleNavChange(key, e.target.value)}
                       onBlur={() => handleNavBlur(key)}
@@ -593,7 +593,7 @@ export default function FundPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">{isExpense ? "贖回日期" : "申購日期"}</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -690,13 +690,13 @@ export default function FundPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">{isExpense ? "贖回淨值" : "淨值"}</label>
-                  <input required type="number" min="0" step="any" value={addForm.price}
+                  <NumberInput required min="0" step="any" value={addForm.price}
                     onChange={(e) => setAddForm({ ...addForm, price: e.target.value })} placeholder="例如：10.5"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">{isExpense ? "贖回單位數" : "單位數"}</label>
-                  <input required type="number" min="0" step="any" value={addForm.quantity}
+                  <NumberInput required min="0" step="any" value={addForm.quantity}
                     onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })} placeholder="例如：1000"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -704,7 +704,7 @@ export default function FundPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">實際投入金額（選填）</label>
-                <input type="number" min="0" step="any" value={addForm.override}
+                <NumberInput min="0" step="any" value={addForm.override}
                   onChange={(e) => setAddForm({ ...addForm, override: e.target.value })}
                   placeholder={`試算為 ${fmt2(fundAmount)}，如與實際扣款/入帳金額不同可在此輸入覆蓋`}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
@@ -755,7 +755,7 @@ export default function FundPage() {
             <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">申購日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
@@ -791,20 +791,20 @@ export default function FundPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">淨值（選填）</label>
-                  <input type="number" min="0" step="any" value={editForm.price}
+                  <NumberInput min="0" step="any" value={editForm.price}
                     onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} placeholder="例如：10.5"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">單位數（選填）</label>
-                  <input type="number" step="any" value={editForm.quantity}
+                  <NumberInput step="any" value={editForm.quantity}
                     onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })} placeholder="例如：1000"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">投入金額</label>
-                <input required type="number" step="any" value={editForm.amount}
+                <NumberInput required step="any" value={editForm.amount}
                   onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })} placeholder="例如：50000"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 <p className="text-[11px] text-slate-400 mt-1">修改淨值／單位數不會自動重新試算金額，因匯率／進位導致與實際扣款金額有落差時，可直接在此修正（贖回記錄請填負數）</p>

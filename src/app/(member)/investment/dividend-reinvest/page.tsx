@@ -5,6 +5,7 @@ import { authFetch } from "@/lib/api-fetch";
 import { getTodayTW } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
+import NumberInput from "@/components/ui/NumberInput";
 
 type AssetType = "STOCK" | "FUND" | "USSTOCK";
 
@@ -436,14 +437,14 @@ export default function DividendReinvestPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                <input required type="number" min="0" step="any" value={addForm.amount}
+                <NumberInput required min="0" step="any" value={addForm.amount}
                   onChange={(e) => setAddForm({ ...addForm, amount: e.target.value })} placeholder="例如：5000"
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -452,19 +453,19 @@ export default function DividendReinvestPage() {
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">股數（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.quantity}
+                    <NumberInput min="0" step="any" value={addForm.quantity}
                       onChange={(e) => setAddForm({ ...addForm, quantity: e.target.value })} placeholder="100"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">成交價（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.price}
+                    <NumberInput min="0" step="any" value={addForm.price}
                       onChange={(e) => setAddForm({ ...addForm, price: e.target.value })} placeholder="例如：35"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.fee}
+                    <NumberInput min="0" step="any" value={addForm.fee}
                       onChange={(e) => setAddForm({ ...addForm, fee: e.target.value })} placeholder="例如：20"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
@@ -531,12 +532,12 @@ export default function DividendReinvestPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">金額</label>
-                <input required type="number" step="any" value={editForm.amount}
+                <NumberInput required step="any" value={editForm.amount}
                   onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 <p className="text-[11px] text-slate-400 mt-1">正數＝配息入帳（增加），負數＝再買進（減少）</p>
@@ -544,19 +545,19 @@ export default function DividendReinvestPage() {
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">股數（選填）</label>
-                  <input type="number" step="any" value={editForm.quantity}
+                  <NumberInput step="any" value={editForm.quantity}
                     onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">成交價（選填）</label>
-                  <input type="number" step="any" value={editForm.price}
+                  <NumberInput step="any" value={editForm.price}
                     onChange={(e) => setEditForm({ ...editForm, price: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填）</label>
-                  <input type="number" step="any" value={editForm.fee}
+                  <NumberInput step="any" value={editForm.fee}
                     onChange={(e) => setEditForm({ ...editForm, fee: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>

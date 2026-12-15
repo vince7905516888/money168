@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import NumberInput from "@/components/ui/NumberInput";
 
 type InvestmentType = "STOCK" | "FUND" | "FOREX" | "CRYPTO" | "GOLD";
 
@@ -160,8 +161,7 @@ export default function InvestmentTypeList({ type, title, description }: Props) 
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">數量（選填）</label>
-                <input
-                  type="number"
+                <NumberInput
                   step="any"
                   value={editForm.quantity}
                   onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import NumberInput from "@/components/ui/NumberInput";
 
 // 投資試算表：可以同時存多個方案（例如不同股票各一個），逐月明細的參數（每月投入金額、
 // 手續費、買進價格、配息、抽稅後可得比例）都可以一格一格手動改成實際發生的數字，
@@ -609,7 +610,7 @@ export default function InvestmentCalculatorPage() {
             <div className="px-5 pb-5 space-y-3">
             <div className="flex items-center gap-3 flex-wrap">
               <label className="text-sm font-medium text-slate-700">目標資產（選填）</label>
-              <input type="number" min="0" step="any" value={targetInput}
+              <NumberInput min="0" step="any" value={targetInput}
                 onChange={(e) => setTargetInput(e.target.value)} onBlur={saveTarget}
                 placeholder="例如：1000000"
                 className="w-48 border border-slate-200 rounded-lg px-3.5 py-2 text-sm focus:border-indigo-400 transition-colors" />
@@ -659,7 +660,7 @@ export default function InvestmentCalculatorPage() {
             {isFund && (
               <div className="flex items-center gap-3 flex-wrap">
                 <label className="text-sm font-medium text-slate-700">配息再投入單筆最低金額（選填）</label>
-                <input key={`minPurchase-${dataVersion}`} type="number" min="0" step="any" defaultValue={planDetail.minPurchaseAmount || ""}
+                <NumberInput key={`minPurchase-${dataVersion}`} min="0" step="any" defaultValue={planDetail.minPurchaseAmount || ""}
                   placeholder="例如：1000"
                   onBlur={(e) => saveMinPurchaseAmount(e.target.value)}
                   className="w-32 border border-slate-200 rounded-lg px-3.5 py-2 text-sm focus:border-indigo-400 transition-colors" />
@@ -669,7 +670,7 @@ export default function InvestmentCalculatorPage() {
             {isFund && (
               <div className="flex items-center gap-3 flex-wrap">
                 <label className="text-sm font-medium text-slate-700">配息再投入金額遞增單位（選填）</label>
-                <input key={`purchaseStep-${dataVersion}`} type="number" min="0" step="any" defaultValue={planDetail.purchaseStepAmount || ""}
+                <NumberInput key={`purchaseStep-${dataVersion}`} min="0" step="any" defaultValue={planDetail.purchaseStepAmount || ""}
                   placeholder="例如：1000"
                   onBlur={(e) => savePurchaseStepAmount(e.target.value)}
                   className="w-32 border border-slate-200 rounded-lg px-3.5 py-2 text-sm focus:border-indigo-400 transition-colors" />
@@ -839,7 +840,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-slate-700">{r.month}</td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.sharesToBuy ?? 0}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.sharesToBuy ?? 0}
                               onChange={(e) => updateLocalRow(r.id, "sharesToBuy", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-24 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -849,7 +850,7 @@ export default function InvestmentCalculatorPage() {
                           </div>
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.holdingSharesOverride ?? ""} placeholder={fmtQty(r.holdingShares)}
                             title="留空＝照公式自動算；填數字＝改成手動指定的真實股數，下個月開始接著這個數字往下算"
                             onChange={(e) => updateLocalOverride(r.id, "holdingSharesOverride", e.target.value)}
@@ -858,7 +859,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1 text-right text-slate-500">
                           {i === 0 ? (
-                            <input type="number" step="any" defaultValue={planDetail.startingAvgPrice ?? ""} placeholder={fmtQty(r.avgPrice)}
+                            <NumberInput step="any" defaultValue={planDetail.startingAvgPrice ?? ""} placeholder={fmtQty(r.avgPrice)}
                               title="留空＝從 0 開始照公式算；填數字＝開始試算前既有持股的均價，當作起始基準"
                               onBlur={(e) => saveStartingAvgPrice(e.target.value)}
                               className={`w-20 text-right px-2 py-1 border rounded text-sm placeholder:text-slate-400 ${planDetail.startingAvgPrice != null ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
@@ -866,7 +867,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.price}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.price}
                               onChange={(e) => updateLocalRow(r.id, "price", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-20 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -877,7 +878,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.fee}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.fee}
                               title="第一列(起始列)不計算；第二列開始會從當月推估總資產裡扣除"
                               onChange={(e) => updateLocalRow(r.id, "fee", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
@@ -888,7 +889,7 @@ export default function InvestmentCalculatorPage() {
                           </div>
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendPurchaseOverride != null ? r.dividendShares : ""} placeholder={r.dividendShares > 0 ? fmtQty(r.dividendShares) : "0"}
                             title="留空＝照「滿1張才加碼」公式算；填股數＝改成手動指定的配息加碼股數，會連動換算配息購買金額"
                             onChange={(e) => updateDividendSharesOverride(r.id, e.target.value)}
@@ -896,7 +897,7 @@ export default function InvestmentCalculatorPage() {
                             className={`w-20 text-right px-2 py-1 border rounded text-sm placeholder:text-slate-400 ${r.dividendPurchaseOverride != null ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendPurchaseOverride ?? ""} placeholder={r.dividendSharesCost > 0 ? fmtQty(r.dividendSharesCost) : "0"}
                             title="留空＝照「滿1張才加碼」公式算；填金額＝改成手動指定的配息購買金額，會連動換算配息加碼股數"
                             onChange={(e) => updateLocalOverride(r.id, "dividendPurchaseOverride", e.target.value)}
@@ -905,7 +906,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1">
                           {r.isPaymentMonth ? (
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.dividendRate}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.dividendRate}
                               onChange={(e) => updateLocalRow(r.id, "dividendRate", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-16 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -914,13 +915,13 @@ export default function InvestmentCalculatorPage() {
                           )}
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any" min="0" max="100" defaultValue={r.afterTaxRate * 100}
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any" min="0" max="100" defaultValue={r.afterTaxRate * 100}
                             onChange={(e) => updateLocalRow(r.id, "afterTaxRate", String((parseFloat(e.target.value) || 0) / 100))}
                             onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                             className="w-14 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendOverride ?? ""} placeholder={fmtQty(r.dividend)}
                             title="留空＝照公式自動算；填數字＝改成手動指定的真實配息金額"
                             onChange={(e) => updateLocalOverride(r.id, "dividendOverride", e.target.value)}
@@ -930,7 +931,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-right text-amber-600 font-medium">{fmtQty(r.pendingDividendCash)}</td>
                         <td className="px-1 py-1 text-right text-indigo-600 font-semibold">
                           {i === 0 ? (
-                            <input type="number" step="any" defaultValue={planDetail.startingAssetValue}
+                            <NumberInput step="any" defaultValue={planDetail.startingAssetValue}
                               title="直接指定這一列(起始列)的推估總資產是多少，會取代公式算出來的值，不是疊加上去；填 0 代表不手動指定、照公式算"
                               onBlur={(e) => saveStartingAssetValue(e.target.value)}
                               className={`w-24 text-right px-2 py-1 border rounded text-sm font-semibold ${planDetail.startingAssetValue !== 0 ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
@@ -972,7 +973,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-slate-700">{r.month}</td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.investment}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.investment}
                               onChange={(e) => updateLocalRow(r.id, "investment", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-24 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -982,7 +983,7 @@ export default function InvestmentCalculatorPage() {
                           </div>
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.holdingSharesOverride ?? ""} placeholder={fmtQty(r.holdingShares)}
                             title="留空＝照公式自動算；填數字＝改成手動指定的真實單位數，下個月開始接著這個數字往下算"
                             onChange={(e) => updateLocalOverride(r.id, "holdingSharesOverride", e.target.value)}
@@ -991,7 +992,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1 text-right text-slate-500">
                           {i === 0 ? (
-                            <input type="number" step="any" defaultValue={planDetail.startingAvgPrice ?? ""} placeholder={fmtQty(r.avgPrice)}
+                            <NumberInput step="any" defaultValue={planDetail.startingAvgPrice ?? ""} placeholder={fmtQty(r.avgPrice)}
                               title="留空＝從 0 開始照公式算；填數字＝開始試算前既有持有單位的均價，當作起始基準"
                               onBlur={(e) => saveStartingAvgPrice(e.target.value)}
                               className={`w-20 text-right px-2 py-1 border rounded text-sm placeholder:text-slate-400 ${planDetail.startingAvgPrice != null ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
@@ -999,7 +1000,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.price}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.price}
                               onChange={(e) => updateLocalRow(r.id, "price", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-20 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -1010,7 +1011,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.fee}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.fee}
                               title="第一列(起始列)不計算；第二列開始會從當月推估總資產裡扣除"
                               onChange={(e) => updateLocalRow(r.id, "fee", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
@@ -1021,7 +1022,7 @@ export default function InvestmentCalculatorPage() {
                           </div>
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendPurchaseOverride != null ? r.dividendShares : ""} placeholder={r.dividendShares > 0 ? fmtQty(r.dividendShares) : "0"}
                             title="留空＝配息現金有多少就全部拿去買多少單位（基金可以買小數單位，不用湊整張）；填數字＝改成手動指定的配息加碼單位數，會連動換算配息購買金額"
                             onChange={(e) => updateDividendSharesOverride(r.id, e.target.value)}
@@ -1029,7 +1030,7 @@ export default function InvestmentCalculatorPage() {
                             className={`w-20 text-right px-2 py-1 border rounded text-sm placeholder:text-slate-400 ${r.dividendPurchaseOverride != null ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendPurchaseOverride ?? ""} placeholder={r.dividendSharesCost > 0 ? fmtQty(r.dividendSharesCost) : "0"}
                             title="留空＝配息現金有多少就全部拿去買；填金額＝改成手動指定的配息購買金額，會連動換算配息加碼單位數"
                             onChange={(e) => updateLocalOverride(r.id, "dividendPurchaseOverride", e.target.value)}
@@ -1038,7 +1039,7 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1">
                           {r.isPaymentMonth ? (
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.dividendRate}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.dividendRate}
                               onChange={(e) => updateLocalRow(r.id, "dividendRate", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-16 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -1047,13 +1048,13 @@ export default function InvestmentCalculatorPage() {
                           )}
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any" min="0" max="100" defaultValue={r.afterTaxRate * 100}
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any" min="0" max="100" defaultValue={r.afterTaxRate * 100}
                             onChange={(e) => updateLocalRow(r.id, "afterTaxRate", String((parseFloat(e.target.value) || 0) / 100))}
                             onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                             className="w-14 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendOverride ?? ""} placeholder={fmtQty(r.dividend)}
                             title="留空＝照公式自動算；填數字＝改成手動指定的真實配息金額"
                             onChange={(e) => updateLocalOverride(r.id, "dividendOverride", e.target.value)}
@@ -1063,7 +1064,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-right text-amber-600 font-medium">{fmtQty(r.pendingDividendCash)}</td>
                         <td className="px-1 py-1 text-right text-indigo-600 font-semibold">
                           {i === 0 ? (
-                            <input type="number" step="any" defaultValue={planDetail.startingAssetValue}
+                            <NumberInput step="any" defaultValue={planDetail.startingAssetValue}
                               title="直接指定這一列(起始列)的推估總資產是多少，會取代公式算出來的值，不是疊加上去；填 0 代表不手動指定、照公式算"
                               onBlur={(e) => saveStartingAssetValue(e.target.value)}
                               className={`w-24 text-right px-2 py-1 border rounded text-sm font-semibold ${planDetail.startingAssetValue !== 0 ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
@@ -1104,7 +1105,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-slate-700">{r.month}</td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.investment}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.investment}
                               onChange={(e) => updateLocalRow(r.id, "investment", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-24 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -1114,7 +1115,7 @@ export default function InvestmentCalculatorPage() {
                           </div>
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.holdingSharesOverride ?? ""} placeholder={fmtQty(r.holdingShares)}
                             title="留空＝照公式自動算；填數字＝改成手動指定的真實股數，下個月開始接著這個數字往下算"
                             onChange={(e) => updateLocalOverride(r.id, "holdingSharesOverride", e.target.value)}
@@ -1123,21 +1124,21 @@ export default function InvestmentCalculatorPage() {
                         </td>
                         <td className="px-1 py-1 text-right text-slate-500">
                           {i === 0 ? (
-                            <input type="number" step="any" defaultValue={planDetail.startingAvgPrice ?? ""} placeholder={fmtQty(r.avgPrice)}
+                            <NumberInput step="any" defaultValue={planDetail.startingAvgPrice ?? ""} placeholder={fmtQty(r.avgPrice)}
                               title="留空＝從 0 開始照公式算；填數字＝開始試算前既有持股的均價，當作起始基準"
                               onBlur={(e) => saveStartingAvgPrice(e.target.value)}
                               className={`w-20 text-right px-2 py-1 border rounded text-sm placeholder:text-slate-400 ${planDetail.startingAvgPrice != null ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
                           ) : fmtQty(r.avgPrice)}
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.fee}
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.fee}
                             onChange={(e) => updateLocalRow(r.id, "fee", e.target.value)}
                             onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                             className="w-16 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
                         </td>
                         <td className="px-1 py-1">
                           <div className="flex items-center justify-end gap-0.5">
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.price}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.price}
                               onChange={(e) => updateLocalRow(r.id, "price", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-20 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -1149,7 +1150,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-right text-slate-700">{fmtQty(r.sharesBought)}</td>
                         <td className="px-1 py-1">
                           {r.isPaymentMonth ? (
-                            <input key={`${r.id}-${dataVersion}`} type="number" step="any" defaultValue={r.dividendRate}
+                            <NumberInput key={`${r.id}-${dataVersion}`} step="any" defaultValue={r.dividendRate}
                               onChange={(e) => updateLocalRow(r.id, "dividendRate", e.target.value)}
                               onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                               className="w-16 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
@@ -1158,13 +1159,13 @@ export default function InvestmentCalculatorPage() {
                           )}
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any" min="0" max="100" defaultValue={r.afterTaxRate * 100}
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any" min="0" max="100" defaultValue={r.afterTaxRate * 100}
                             onChange={(e) => updateLocalRow(r.id, "afterTaxRate", String((parseFloat(e.target.value) || 0) / 100))}
                             onBlur={() => saveRow(rows.find((x) => x.id === r.id)!)}
                             className="w-14 text-right px-2 py-1 border border-transparent hover:border-slate-200 focus:border-indigo-400 rounded text-sm" />
                         </td>
                         <td className="px-1 py-1">
-                          <input key={`${r.id}-${dataVersion}`} type="number" step="any"
+                          <NumberInput key={`${r.id}-${dataVersion}`} step="any"
                             defaultValue={r.dividendOverride ?? ""} placeholder={fmtQty(r.dividend)}
                             title="留空＝照公式自動算；填數字＝改成手動指定的真實配息入帳金額"
                             onChange={(e) => updateLocalOverride(r.id, "dividendOverride", e.target.value)}
@@ -1174,7 +1175,7 @@ export default function InvestmentCalculatorPage() {
                         <td className="px-3 py-1.5 text-right text-emerald-700 font-semibold">{fmtQty(r.cumulativeDividend)}</td>
                         <td className="px-1 py-1 text-right text-indigo-600 font-semibold">
                           {i === 0 ? (
-                            <input type="number" step="any" defaultValue={planDetail.startingAssetValue}
+                            <NumberInput step="any" defaultValue={planDetail.startingAssetValue}
                               title="開始試算前既有的持有金額，會加到每一列的推估總資產裡"
                               onBlur={(e) => saveStartingAssetValue(e.target.value)}
                               className={`w-24 text-right px-2 py-1 border rounded text-sm font-semibold ${planDetail.startingAssetValue !== 0 ? "border-amber-300 bg-amber-50" : "border-transparent hover:border-slate-200 focus:border-indigo-400"}`} />
@@ -1233,7 +1234,7 @@ export default function InvestmentCalculatorPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">起始年份</label>
-                  <input type="number" value={createForm.startYear}
+                  <NumberInput value={createForm.startYear}
                     onChange={(e) => setCreateForm({ ...createForm, startYear: parseInt(e.target.value) || createForm.startYear })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -1247,7 +1248,7 @@ export default function InvestmentCalculatorPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">試算年數（最多 50，之後還能逐月延伸）</label>
-                <input type="number" min="1" max="50" value={createForm.years}
+                <NumberInput min="1" max="50" value={createForm.years}
                   onChange={(e) => setCreateForm({ ...createForm, years: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -1255,13 +1256,13 @@ export default function InvestmentCalculatorPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">起始股數（第 1 個月買進股數）</label>
-                    <input type="number" min="0" step="any" value={createForm.startShares}
+                    <NumberInput min="0" step="any" value={createForm.startShares}
                       onChange={(e) => setCreateForm({ ...createForm, startShares: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">每月遞增股數</label>
-                    <input type="number" min="0" step="any" value={createForm.shareIncrement}
+                    <NumberInput min="0" step="any" value={createForm.shareIncrement}
                       onChange={(e) => setCreateForm({ ...createForm, shareIncrement: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     <p className="text-[11px] text-slate-400 mt-1">第 N 個月固定買進「起始股數 ＋ (N-1) × 遞增股數」</p>
@@ -1271,13 +1272,13 @@ export default function InvestmentCalculatorPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">每月投入金額</label>
-                    <input type="number" min="0" step="any" value={createForm.monthlyInvestment}
+                    <NumberInput min="0" step="any" value={createForm.monthlyInvestment}
                       onChange={(e) => setCreateForm({ ...createForm, monthlyInvestment: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費</label>
-                    <input type="number" min="0" step="any" value={createForm.fee}
+                    <NumberInput min="0" step="any" value={createForm.fee}
                       onChange={(e) => setCreateForm({ ...createForm, fee: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   </div>
@@ -1286,13 +1287,13 @@ export default function InvestmentCalculatorPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">買進價格</label>
-                  <input type="number" min="0" step="any" value={createForm.price}
+                  <NumberInput min="0" step="any" value={createForm.price}
                     onChange={(e) => setCreateForm({ ...createForm, price: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">每次配息金額（每股）</label>
-                  <input type="number" min="0" step="any" value={createForm.dividendPerShare}
+                  <NumberInput min="0" step="any" value={createForm.dividendPerShare}
                     onChange={(e) => setCreateForm({ ...createForm, dividendPerShare: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -1300,7 +1301,7 @@ export default function InvestmentCalculatorPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">抽稅後可得配息%</label>
-                  <input type="number" min="0" max="100" step="any" value={createForm.afterTaxRate}
+                  <NumberInput min="0" max="100" step="any" value={createForm.afterTaxRate}
                     onChange={(e) => setCreateForm({ ...createForm, afterTaxRate: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
@@ -1351,7 +1352,7 @@ export default function InvestmentCalculatorPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">目標資產（選填）</label>
-                  <input type="number" min="0" step="any" value={createForm.targetAmount}
+                  <NumberInput min="0" step="any" value={createForm.targetAmount}
                     onChange={(e) => setCreateForm({ ...createForm, targetAmount: e.target.value })} placeholder="例如：1000000"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
