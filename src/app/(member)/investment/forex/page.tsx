@@ -50,6 +50,11 @@ const INCOME_TYPES: FlowType[] = ["BUY", "INTEREST", "OTHER_INCOME", "ADJUSTMENT
 // 活存⇄定存 之間的搬移：同幣別總額不變，只改變活存／定存的分配
 const TRANSFER_TYPES: FlowType[] = ["TO_TIME", "FROM_TIME"];
 
+// 金額欄位改用文字框（inputMode=decimal 手機會跳數字鍵盤）：原生 type=number 在注音等中文輸入法開啟時，
+// Chrome 只會吃進第一個字；這裡把全形數字／小數點轉半形，並濾掉數字與小數點以外的字元
+const cleanNum = (v: string) =>
+  v.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+
 const flowMeta = (name?: string) => FLOW_OPTIONS.find((f) => f.label === name) ?? FLOW_OPTIONS[0];
 
 // ---- 活存／定存 與 利息來源 ----
@@ -832,7 +837,7 @@ export default function ForexPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">兌換日期</label>
-                <input required type="date" value={addForm.date}
+                <input required type="date" max="9999-12-31" value={addForm.date}
                   onChange={(e) => setAddForm({ ...addForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
@@ -884,21 +889,21 @@ export default function ForexPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">台幣金額</label>
-                      <input required type="number" min="0" step="any" value={addForm.twdAmount}
-                        onChange={(e) => setAddForm({ ...addForm, twdAmount: e.target.value })} placeholder="例如：10000"
+                      <input required type="text" inputMode="decimal" value={addForm.twdAmount}
+                        onChange={(e) => setAddForm({ ...addForm, twdAmount: cleanNum(e.target.value) })} placeholder="例如：10000"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">匯率</label>
-                      <input required type="number" min="0" step="any" value={addForm.exchangeRate}
-                        onChange={(e) => setAddForm({ ...addForm, exchangeRate: e.target.value })} placeholder="例如：31.5"
+                      <input required type="text" inputMode="decimal" value={addForm.exchangeRate}
+                        onChange={(e) => setAddForm({ ...addForm, exchangeRate: cleanNum(e.target.value) })} placeholder="例如：31.5"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">實際換得外幣金額（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.override}
-                      onChange={(e) => setAddForm({ ...addForm, override: e.target.value })}
+                    <input type="text" inputMode="decimal" value={addForm.override}
+                      onChange={(e) => setAddForm({ ...addForm, override: cleanNum(e.target.value) })}
                       placeholder={`試算為 ${fmt2(calcForeignFromTwd)} ${currencyLabel}，如與銀行實際換匯金額不同可在此輸入覆蓋`}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     <p className="text-[11px] text-slate-400 mt-1">留空則採用下方自動試算的金額；填寫後將以此金額為準</p>
@@ -911,21 +916,21 @@ export default function ForexPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">外幣金額</label>
-                      <input required type="number" min="0" step="any" value={addForm.foreignAmount}
-                        onChange={(e) => setAddForm({ ...addForm, foreignAmount: e.target.value })} placeholder="例如：500"
+                      <input required type="text" inputMode="decimal" value={addForm.foreignAmount}
+                        onChange={(e) => setAddForm({ ...addForm, foreignAmount: cleanNum(e.target.value) })} placeholder="例如：500"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">匯率</label>
-                      <input required type="number" min="0" step="any" value={addForm.exchangeRate}
-                        onChange={(e) => setAddForm({ ...addForm, exchangeRate: e.target.value })} placeholder="例如：31.5"
+                      <input required type="text" inputMode="decimal" value={addForm.exchangeRate}
+                        onChange={(e) => setAddForm({ ...addForm, exchangeRate: cleanNum(e.target.value) })} placeholder="例如：31.5"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">實際換得台幣金額（選填）</label>
-                    <input type="number" min="0" step="any" value={addForm.override}
-                      onChange={(e) => setAddForm({ ...addForm, override: e.target.value })}
+                    <input type="text" inputMode="decimal" value={addForm.override}
+                      onChange={(e) => setAddForm({ ...addForm, override: cleanNum(e.target.value) })}
                       placeholder={`試算為 ${fmt(calcTwdFromForeign)}，如與銀行實際換匯金額不同可在此輸入覆蓋`}
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     <p className="text-[11px] text-slate-400 mt-1">留空則採用下方自動試算的金額；填寫後將以此金額為準</p>
@@ -938,21 +943,21 @@ export default function ForexPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">外幣金額</label>
-                      <input required type="number" min="0" step="any" value={addForm.foreignAmount}
-                        onChange={(e) => setAddForm({ ...addForm, foreignAmount: e.target.value })} placeholder="例如：500"
+                      <input required type="text" inputMode="decimal" value={addForm.foreignAmount}
+                        onChange={(e) => setAddForm({ ...addForm, foreignAmount: cleanNum(e.target.value) })} placeholder="例如：500"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">匯率</label>
-                      <input required type="number" min="0" step="any" value={addForm.exchangeRate}
-                        onChange={(e) => setAddForm({ ...addForm, exchangeRate: e.target.value })} placeholder="例如：31.5"
+                      <input required type="text" inputMode="decimal" value={addForm.exchangeRate}
+                        onChange={(e) => setAddForm({ ...addForm, exchangeRate: cleanNum(e.target.value) })} placeholder="例如：31.5"
                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">手續費（選填，外幣計）</label>
-                    <input type="number" min="0" step="any" value={addForm.fee}
-                      onChange={(e) => setAddForm({ ...addForm, fee: e.target.value })} placeholder="例如：5"
+                    <input type="text" inputMode="decimal" value={addForm.fee}
+                      onChange={(e) => setAddForm({ ...addForm, fee: cleanNum(e.target.value) })} placeholder="例如：5"
                       className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                     <p className="text-[11px] text-slate-400 mt-1">手續費會從外幣餘額中扣除，但不計入調帳金額，會另外累計在「各幣別累計手續費」</p>
                   </div>
@@ -964,8 +969,8 @@ export default function ForexPage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
                     {addForm.flowType === "WITHDRAW" ? "提領外幣金額" : addForm.flowType === "ADJUSTMENT_IN" ? "調帳轉入外幣金額" : "收入外幣金額"}
                   </label>
-                  <input required type="number" min="0" step="any" value={addForm.foreignAmount}
-                    onChange={(e) => setAddForm({ ...addForm, foreignAmount: e.target.value })} placeholder="例如：100"
+                  <input required type="text" inputMode="decimal" value={addForm.foreignAmount}
+                    onChange={(e) => setAddForm({ ...addForm, foreignAmount: cleanNum(e.target.value) })} placeholder="例如：100"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                 </div>
               )}
@@ -999,8 +1004,8 @@ export default function ForexPage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
                     {addForm.flowType === "TO_TIME" ? "轉入定存的外幣本金" : "到期轉回活存的外幣本金"}
                   </label>
-                  <input required type="number" min="0" step="any" value={addForm.foreignAmount}
-                    onChange={(e) => setAddForm({ ...addForm, foreignAmount: e.target.value })} placeholder="例如：300000"
+                  <input required type="text" inputMode="decimal" value={addForm.foreignAmount}
+                    onChange={(e) => setAddForm({ ...addForm, foreignAmount: cleanNum(e.target.value) })} placeholder="例如：300000"
                     className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
                   <p className="text-[11px] text-slate-400 mt-1">只在活存與定存之間搬移，該幣別總額不變；到期利息請另外新增一筆「利息收入」</p>
                 </div>
@@ -1123,7 +1128,7 @@ export default function ForexPage() {
             <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">兌換日期</label>
-                <input type="date" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                <input type="date" max="9999-12-31" value={editForm.date} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                   className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
               <div>
