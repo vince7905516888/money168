@@ -2,11 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { summarizeVideo } from "@/lib/video-summary";
 import { broadcastHighlight, formatHighlight } from "@/lib/highlight-broadcast";
 
-// 每日影片重點自動整理：每天晚上 6 點（台灣時間）讀取來源頻道的 YouTube 更新清單，
+// 每日影片重點自動整理：每個來源頻道在各自設定的時間（台灣時間）讀取 YouTube 更新清單，
 // 取當天最新的一支影片請 Gemini 整理，新增到「每日影片重點」，並同步到 Telegram。
-const RUN_HOUR = 18;
 const TICK_MS = 60 * 1000;
-const RETRY_INTERVAL_MS = 15 * 60 * 1000; // 6 點還沒上傳或沒成功的（Gemini 忙線、網站剛好重啟），當天午夜前每 15 分鐘再檢查
+const RETRY_INTERVAL_MS = 15 * 60 * 1000; // 時間到了還沒上傳或沒成功的（Gemini 忙線、網站剛好重啟），當天午夜前每 15 分鐘再檢查
 const MAX_ATTEMPTS = 5; // 影片剛上架時 Gemini 可能還讀不到，隔一輪再試
 const STALE_MS = 30 * 60 * 1000; // 處理到一半網站重新部署時，超過這個時間就當作中斷、重新處理
 
@@ -43,15 +42,15 @@ export function matchesSource(video: FeedVideo, source: { includeText: string; e
 }
 
 export const taipeiDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
-const runTime = (day: string) => new Date(`${day}T${RUN_HOUR}:00:00+08:00`).getTime();
+const runTime = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00+08:00`).getTime();
 
-// 當天晚上 6 點前發布、符合規則的影片中最新的一支；6 點前沒有的話，取之後最早上傳的一支。
-// 固定以 6 點為準，補做時才會選到同一支
-export function latestOfDay(videos: FeedVideo[], source: { includeText: string; excludeText: string }, day: string): FeedVideo | undefined {
+// 當天抓取時間前發布、符合規則的影片中最新的一支；那之前沒有的話，取之後最早上傳的一支。
+// 固定以抓取時間為準，補做時才會選到同一支
+export function latestOfDay(videos: FeedVideo[], source: { includeText: string; excludeText: string; runHour: number }, day: string): FeedVideo | undefined {
   const matched = videos
     .filter((v) => taipeiDay(v.published) === day && matchesSource(v, source))
     .sort((a, b) => a.published.getTime() - b.published.getTime());
-  return matched.filter((v) => v.published.getTime() <= runTime(day)).at(-1) ?? matched[0];
+  return matched.filter((v) => v.published.getTime() <= runTime(day, source.runHour)).at(-1) ?? matched[0];
 }
 
 type Source = { id: string; highlightTitle: string };
@@ -118,16 +117,25 @@ export async function retryVideoJob(id: string): Promise<(() => Promise<void>) |
 
 let running = false;
 
-export async function checkVideoSources(day: string): Promise<void> {
+const lastChecked = new Map<string, number>(); // 每個來源上次檢查的時間
+
+// 每分鐘執行一次：處理抓取時間已到的來源。網站剛好在那時重啟也會補上，已整理過的不會重做
+export async function tick(now = new Date()): Promise<void> {
   if (running) return;
   running = true;
   try {
-    const sources = await prisma.videoSource.findMany({ where: { enabled: true } });
+    const day = taipeiDay(now);
+    const sources = (await prisma.videoSource.findMany({ where: { enabled: true } })).filter((s) => {
+      const start = runTime(day, s.runHour);
+      const last = lastChecked.get(s.id) ?? 0;
+      return now.getTime() >= start && (last < start || now.getTime() - last >= RETRY_INTERVAL_MS);
+    });
     if (sources.length === 0) return;
     const admin = await billingAdmin();
     if (!admin) return;
 
     for (const source of sources) {
+      lastChecked.set(source.id, now.getTime());
       try {
         const video = latestOfDay(await fetchFeed(source.channelId), source, day);
         if (video && (await claim(source, video, day))) await processVideo(source, video, day, admin.id);
@@ -140,18 +148,6 @@ export async function checkVideoSources(day: string): Promise<void> {
   } finally {
     running = false;
   }
-}
-
-let lastRun = 0;
-
-// 每分鐘看一次時間：過了晚上 6 點就執行。網站在 6 點剛好重啟也會補上，已整理過的不會重做
-export async function tick(now = new Date()): Promise<void> {
-  const day = taipeiDay(now);
-  const start = runTime(day);
-  if (now.getTime() < start) return;
-  if (lastRun >= start && now.getTime() - lastRun < RETRY_INTERVAL_MS) return;
-  lastRun = now.getTime();
-  await checkVideoSources(day);
 }
 
 export function startVideoAuto() {

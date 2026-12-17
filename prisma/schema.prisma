@@ -644,6 +644,7 @@ model VideoSource {
   highlightTitle String // 新增影片重點時使用的標題
   includeText    String   @default("") // 影片標題必須包含的文字，多個用逗號分開、全部都要符合
   excludeText    String   @default("") // 影片標題不可包含的文字，多個用逗號分開、符合任一個就略過
+  runHour        Int      @default(18) // 每天幾點抓取（台灣時間，0–23）
   enabled        Boolean  @default(true)
   createdAt      DateTime @default(now())
   jobs           VideoAutoJob[]

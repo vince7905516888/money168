@@ -9,6 +9,7 @@ interface Source {
   highlightTitle: string;
   includeText: string;
   excludeText: string;
+  runHour: number;
   enabled: boolean;
 }
 
@@ -24,7 +25,7 @@ interface Job {
 }
 
 const API = "/api/admin/video-sources";
-const EMPTY = { id: "", channel: "", name: "", highlightTitle: "", includeText: "", excludeText: "" };
+const EMPTY = { id: "", channel: "", name: "", highlightTitle: "", includeText: "", excludeText: "", runHour: 18 };
 const STATUS = { RUNNING: ["整理中", "text-amber-300"], DONE: ["完成", "text-emerald-400"], FAILED: ["失敗", "text-red-400"] } as const;
 
 // 每日影片重點的自動整理：來源頻道、挑片規則與最近的處理結果
@@ -72,7 +73,7 @@ export default function VideoSourceEditor() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold text-slate-50">影片重點自動整理</h2>
-          <p className="text-xs text-slate-400 mt-0.5">每天晚上 6 點，每位分析師取當天最新的一支影片自動整理（還沒上傳的，之後每 15 分鐘再檢查），新增到下方紀錄、前台「股市要點」並同步 Telegram。不含 Shorts，每支約 20 萬 token</p>
+          <p className="text-xs text-slate-400 mt-0.5">每天在設定的時間，每位分析師取當天最新的一支影片自動整理（還沒上傳的，之後每 15 分鐘再檢查），新增到下方紀錄、前台「股市要點」並同步 Telegram。不含 Shorts，每支約 20 萬 token</p>
         </div>
         <button type="button" onClick={() => open(EMPTY)} className="text-sm text-indigo-400 font-medium hover:underline whitespace-nowrap">+ 新增頻道</button>
       </div>
@@ -83,11 +84,11 @@ export default function VideoSourceEditor() {
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0">
               <p className="text-sm font-medium text-slate-50">{s.name} <span className={`text-xs ml-1 ${s.enabled ? "text-emerald-400" : "text-slate-500"}`}>{s.enabled ? "自動整理中" : "已停用"}</span></p>
-              <p className="text-xs text-slate-400">標題包含：{s.includeText || "不限"}{s.excludeText && `｜略過：${s.excludeText}`}</p>
+              <p className="text-xs text-slate-400">每天 {s.runHour}:00｜標題包含：{s.includeText || "不限"}{s.excludeText && `｜略過：${s.excludeText}`}</p>
             </div>
             <div className="flex gap-1.5">
               <button type="button" disabled={busy} onClick={() => act("PUT", { id: s.id, enabled: !s.enabled })} className={small}>{s.enabled ? "停用" : "啟用"}</button>
-              <button type="button" disabled={busy} onClick={() => open({ id: s.id, channel: "", name: s.name, highlightTitle: s.highlightTitle, includeText: s.includeText, excludeText: s.excludeText })} className={small}>編輯規則</button>
+              <button type="button" disabled={busy} onClick={() => open({ id: s.id, channel: "", name: s.name, highlightTitle: s.highlightTitle, includeText: s.includeText, excludeText: s.excludeText, runHour: s.runHour })} className={small}>編輯規則</button>
               <button type="button" disabled={busy} onClick={() => { if (confirm(`刪除「${s.name}」？已發布的影片重點不受影響`)) act("DELETE", { id: s.id }); }} className={small}>刪除</button>
             </div>
           </li>
@@ -102,6 +103,11 @@ export default function VideoSourceEditor() {
             {field("highlightTitle", "影片重點標題", "例如：郭哲榮分析師盤後講解要點", true)}
             {field("includeText", "影片標題必須包含（逗號分開）", "例如：字幕版")}
             {field("excludeText", "影片標題有這些就略過（逗號分開）", "例如：直播")}
+            <label className="block text-xs font-medium text-slate-300">每天抓取時間
+              <select value={form.runHour} className={input} onChange={(e) => { setForm({ ...form, runHour: Number(e.target.value) }); setPreview(null); }}>
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h}:00</option>)}
+              </select>
+            </label>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60">儲存</button>

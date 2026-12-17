@@ -18,6 +18,7 @@ function parseFields(body: Record<string, unknown>) {
     highlightTitle: text(body.highlightTitle, 80),
     includeText: text(body.includeText, 200),
     excludeText: text(body.excludeText, 200),
+    runHour: Math.min(23, Math.max(0, Math.trunc(Number(body.runHour ?? 18)) || 0)),
   };
 }
 
@@ -48,12 +49,12 @@ export async function POST(req: NextRequest) {
   if (body.action === "preview") {
     const source = await prisma.videoSource.findUnique({ where: { id: text(body.id, 40) } });
     if (!source) return NextResponse.json({ error: "找不到這個來源" }, { status: 404 });
-    const { includeText, excludeText } = parseFields(body);
+    const { includeText, excludeText, runHour } = parseFields(body);
     const videos = await fetchFeed(source.channelId).catch(() => null);
     if (!videos) return NextResponse.json({ error: "讀不到這個頻道的影片清單，請稍後再試" }, { status: 502 });
     const days = [...new Set(videos.map((v) => taipeiDay(v.published)))].sort().reverse();
     const picked = days.flatMap((day) => {
-      const video = latestOfDay(videos, { includeText, excludeText }, day);
+      const video = latestOfDay(videos, { includeText, excludeText, runHour }, day);
       return video ? [{ day, title: video.title }] : [];
     });
     return NextResponse.json({ total: videos.length, picked });
