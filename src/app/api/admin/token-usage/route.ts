@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-// 依會員彙總 TokenUsageLog（目前只有智能助理會寫入），供後台「TOKEN使用量」頁面顯示。
+// 依「會員＋模型」彙總 TokenUsageLog，供後台「TOKEN使用量」頁面顯示；
+// 頁面再依 provider（GPT／Gemini）篩選、合併成每位會員一列。
+const providerOf = (model: string) => (/^(gpt|o\d|chatgpt)/i.test(model) ? "GPT" : /^gemini/i.test(model) ? "Gemini" : "其他");
+
 export async function GET() {
   const session = await auth();
   if (!session || session.user.role !== "ADMIN") {
@@ -10,7 +13,7 @@ export async function GET() {
   }
 
   const grouped = await prisma.tokenUsageLog.groupBy({
-    by: ["userId"],
+    by: ["userId", "model"],
     _sum: { promptTokens: true, completionTokens: true, totalTokens: true },
     _count: { _all: true },
     _max: { createdAt: true },
@@ -18,7 +21,7 @@ export async function GET() {
   });
 
   const users = await prisma.user.findMany({
-    where: { id: { in: grouped.map((g) => g.userId) } },
+    where: { id: { in: [...new Set(grouped.map((g) => g.userId))] } },
     select: { id: true, name: true, email: true, role: true },
   });
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -30,6 +33,8 @@ export async function GET() {
       name: u?.name ?? "(已刪除帳號)",
       email: u?.email ?? "",
       role: u?.role ?? "",
+      model: g.model,
+      provider: providerOf(g.model),
       requestCount: g._count._all,
       promptTokens: g._sum.promptTokens ?? 0,
       completionTokens: g._sum.completionTokens ?? 0,

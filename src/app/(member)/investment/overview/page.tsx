@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import FundForexCheck from "@/components/FundForexCheck";
+import StockBankCheck from "@/components/StockBankCheck";
 import { computeHoldings, remainingCostByExchange, remainingHoldingsByExchange, dividendMarketValue, suspenseOpenCost } from "@/lib/stock-holdings";
 import NumberInput from "@/components/ui/NumberInput";
 
@@ -362,6 +363,7 @@ export default function InvestmentOverviewPage() {
       </div>
 
       <FundForexCheck refreshKey={investments} />
+      <StockBankCheck refreshKey={investments} />
 
       {/* 各項資產明細 */}
       <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm mb-8">

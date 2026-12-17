@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { authFetch } from "@/lib/api-fetch";
+import StockBankCheck from "@/components/StockBankCheck";
 import PickerWithAdd from "@/components/ui/PickerWithAdd";
 import Pagination from "@/components/ui/Pagination";
 import TransferSide, { type PaymentMethod } from "@/components/finance/TransferSide";
@@ -376,6 +377,8 @@ export default function BanksPage() {
           + 新增記錄
         </button>
       </div>
+
+      <StockBankCheck<BankRecord & { createdAt: string }> refreshKey={banks} onEditBank={openEdit} />
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">

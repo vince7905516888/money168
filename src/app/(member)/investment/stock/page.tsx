@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import StockBankCheck from "@/components/StockBankCheck";
 import { computeStockLedger, NO_REALIZE_NOTE, type SaleResult } from "@/lib/stock-holdings";
 import { getTodayTW, monthRange } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
@@ -577,6 +578,9 @@ export default function StockPage() {
           + 新增記錄
         </button>
       </div>
+
+      <StockBankCheck refreshKey={investments}
+        onEditTrade={(id) => { const inv = investments.find((i) => i.id === id); if (inv) openEdit(inv); }} />
 
       {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
