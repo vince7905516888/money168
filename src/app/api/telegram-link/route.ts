@@ -34,9 +34,9 @@ export async function POST(req: NextRequest) {
   const { action } = await req.json().catch(() => ({ action: undefined }));
 
   if (action === "start") {
-    const url = await startTelegramLink(session.user.id);
-    if (!url) return NextResponse.json({ error: "後台還沒設定 Telegram 機器人" }, { status: 400 });
-    return NextResponse.json({ url });
+    const started = await startTelegramLink(session.user.id);
+    if (!started) return NextResponse.json({ error: "後台還沒設定 Telegram 機器人" }, { status: 400 });
+    return NextResponse.json(started);
   }
   if (action === "confirm") {
     const linked = await confirmTelegramLink(session.user.id);

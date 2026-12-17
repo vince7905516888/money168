@@ -1,8 +1,12 @@
-import { randomBytes } from "crypto";
+import { randomInt } from "crypto";
 import { prisma } from "@/lib/prisma";
 
 // Telegram 通知：全站共用一個機器人（後台「Telegram 設定」貼金鑰），每位會員各自連結自己的聊天室。
-// 連結方式：會員點 t.me/機器人?start=一次性代碼，按下「開始」後，用 getUpdates 找出帶著同一組代碼的聊天室。
+// 連結方式：會員點 t.me/機器人?start=一次性代碼，或直接把代碼傳給機器人，再用 getUpdates 找出傳來同一組代碼的聊天室。
+// 之前已經開過機器人對話的人，按「開始」不一定會帶代碼，所以要保留直接傳代碼的方式。
+// 代碼去掉容易看錯的 0/O、1/I/L
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
 interface TgResult<T> {
   ok: boolean;
   result?: T;
@@ -33,12 +37,12 @@ export async function getBotUsername(token: string): Promise<string | null> {
   return me.ok ? me.result?.username ?? null : null;
 }
 
-export async function startTelegramLink(userId: string): Promise<string | null> {
+export async function startTelegramLink(userId: string): Promise<{ url: string; code: string; botUsername: string } | null> {
   const setting = await prisma.telegramSetting.findFirst();
   if (!setting) return null;
-  const code = randomBytes(16).toString("hex");
+  const code = Array.from({ length: 10 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
   await prisma.telegramLink.upsert({ where: { userId }, update: { code }, create: { userId, code } });
-  return `https://t.me/${setting.botUsername}?start=${code}`;
+  return { url: `https://t.me/${setting.botUsername}?start=${code}`, code, botUsername: setting.botUsername };
 }
 
 export async function confirmTelegramLink(userId: string): Promise<{ ok: boolean; error?: string }> {
@@ -50,8 +54,8 @@ export async function confirmTelegramLink(userId: string): Promise<{ ok: boolean
 
   const updates = await callTelegram<TgUpdate[]>(setting.botToken, "getUpdates", { offset: -100, limit: 100, allowed_updates: ["message"] });
   if (!updates.ok) return { ok: false, error: updates.description || "讀取 Telegram 失敗" };
-  const chat = updates.result?.find((u) => u.message?.chat.type === "private" && u.message.text === `/start ${link.code}`)?.message?.chat;
-  if (!chat) return { ok: false, error: "還沒收到你的訊息，請在 Telegram 按「開始」後再試一次" };
+  const chat = updates.result?.find((u) => u.message?.chat.type === "private" && u.message.text?.replace(/^\/start\s+/, "").trim().toUpperCase() === link.code)?.message?.chat;
+  if (!chat) return { ok: false, error: "還沒收到代碼，請把代碼傳給機器人後再試一次" };
 
   await prisma.telegramLink.update({ where: { userId }, data: { chatId: String(chat.id), code: null } });
   return { ok: true };

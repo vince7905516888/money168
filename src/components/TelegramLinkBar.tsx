@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/api-fetch";
 
-// Telegram 連結狀態：未連結 → 開啟機器人按「開始」→ 回來按「完成連結」
+// Telegram 連結狀態：未連結 → 把代碼傳給機器人 → 回來按「完成連結」
 export default function TelegramLinkBar() {
   const [status, setStatus] = useState<{ configured: boolean; linked: boolean } | null>(null);
-  const [url, setUrl] = useState("");
+  const [pending, setPending] = useState<{ url: string; code: string; botUsername: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -27,8 +27,8 @@ export default function TelegramLinkBar() {
     const data = await res?.json().catch(() => null);
     setBusy(false);
     if (!res?.ok) return setMessage(data?.error || "操作失敗，請再試一次");
-    if (action === "start") setUrl(data.url);
-    if (action === "confirm") { setUrl(""); setStatus({ configured: true, linked: true }); setMessage("連結成功，請看 Telegram"); }
+    if (action === "start") setPending(data);
+    if (action === "confirm") { setPending(null); setStatus({ configured: true, linked: true }); setMessage("連結成功，請看 Telegram"); }
     if (action === "test") setMessage("已傳送測試通知");
   };
   const unlink = async () => {
@@ -48,10 +48,14 @@ export default function TelegramLinkBar() {
           <button type="button" disabled={busy} onClick={() => call("test")} className={link}>傳送測試</button>
           <button type="button" onClick={unlink} className="text-slate-400 hover:underline">取消連結</button>
         </>
-      ) : url ? (
+      ) : pending ? (
         <>
-          <a href={url} target="_blank" rel="noreferrer" className={link}>1. 開啟 Telegram，按「開始」</a>
-          <button type="button" disabled={busy} onClick={() => call("confirm")} className={link}>2. 回來按這裡完成連結</button>
+          <span>
+            1. <a href={pending.url} target="_blank" rel="noreferrer" className={link}>開啟 @{pending.botUsername}</a>，把這組代碼傳給它：
+            <code className="ml-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-sm font-semibold text-slate-900 select-all">{pending.code}</code>
+            <button type="button" onClick={() => navigator.clipboard.writeText(pending.code).then(() => setMessage("已複製代碼"), () => setMessage("請手動選取代碼複製"))} className={`${link} ml-2`}>複製</button>
+          </span>
+          <button type="button" disabled={busy} onClick={() => call("confirm")} className={link}>2. 傳完按這裡完成連結</button>
         </>
       ) : (
         <>
