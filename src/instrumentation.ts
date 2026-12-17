@@ -27,6 +27,11 @@ export async function register() {
   const { startMarginAutoRefresh } = await import("@/lib/tw-stock-margin-auto-refresh");
   startMarginAutoRefresh();
 
+  // 每日影片重點自動整理：每 15 分鐘看一次來源頻道的更新清單（每個頻道一支小型 API），
+  // 有符合的新影片才請 Gemini 整理，一次一支。
+  const { startVideoAuto } = await import("@/lib/video-auto");
+  startVideoAuto();
+
   // Telegram 機器人：請 Telegram 把訊息推送到網站，只在網址有變時才重設
   const { registerTelegramWebhook } = await import("@/lib/telegram");
   registerTelegramWebhook().catch((e) => console.error("[telegram] 設定訊息推送失敗:", e));

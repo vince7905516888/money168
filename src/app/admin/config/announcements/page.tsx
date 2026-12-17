@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAdminTheme, ADMIN_THEMES } from "@/components/layout/AdminThemeContext";
 import NumberInput from "@/components/ui/NumberInput";
+import VideoSourceEditor from "@/components/admin/VideoSourceEditor";
 
 interface MarqueeItem {
   id: string;
@@ -209,6 +210,8 @@ export default function AnnouncementsPage() {
           </div>
         )}
       </div>
+
+      <VideoSourceEditor />
 
       {/* 影片重點紀錄 */}
       <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden mb-4">

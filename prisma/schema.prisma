@@ -636,6 +636,37 @@ model Marquee {
   updatedAt DateTime @updatedAt
 }
 
+// 自動整理影片重點的來源頻道（見 lib/video-auto.ts），後台「前台公告」頁維護
+model VideoSource {
+  id             String   @id @default(cuid())
+  name           String
+  channelId      String   @unique
+  highlightTitle String // 新增影片重點時使用的標題
+  includeText    String   @default("") // 影片標題必須包含的文字，多個用逗號分開、全部都要符合
+  excludeText    String   @default("") // 影片標題不可包含的文字，多個用逗號分開、符合任一個就略過
+  enabled        Boolean  @default(true)
+  activeFrom     DateTime @default(now()) // 只處理這個時間之後發布的影片，重新啟用時會更新，不回頭補舊片
+  createdAt      DateTime @default(now())
+  jobs           VideoAutoJob[]
+}
+
+// 每支影片的自動整理結果；videoId 唯一，確保同一支只整理一次
+model VideoAutoJob {
+  id         String      @id @default(cuid())
+  videoId    String      @unique
+  sourceId   String
+  source     VideoSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  videoTitle String
+  day        String // 台灣時間的發布日期 YYYY-MM-DD，每個來源一天只整理一支
+  status     String      @default("RUNNING") // RUNNING、DONE、FAILED
+  attempts   Int         @default(1)
+  error      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([sourceId, day])
+}
+
 model VideoHighlight {
   id        String   @id @default(cuid())
   date      DateTime
