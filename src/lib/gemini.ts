@@ -8,12 +8,14 @@ type Part = { text: string } | { fileData: { fileUri: string } };
 export type GeminiResult = { ok: true; text: string } | { ok: false; error: string };
 
 // 請 Gemini 產生一段文字並記錄用量；影片摘要與分析師總整理共用
-export async function generateWithGemini(opts: { system: string; parts: Part[]; userId: string; feature: string }): Promise<GeminiResult> {
+export async function generateWithGemini(opts: { system: string; parts: Part[]; userId: string; feature: string; schema?: object }): Promise<GeminiResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { ok: false, error: "尚未設定 GEMINI_API_KEY" };
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: opts.system }] },
     contents: [{ role: "user", parts: opts.parts }],
+    // 有指定格式時回傳 JSON
+    ...(opts.schema ? { generationConfig: { responseMimeType: "application/json", responseSchema: opts.schema, temperature: 0 } } : {}),
   });
 
   // Gemini 在模型忙碌時會回 503「currently experiencing high demand」，屬於暫時性狀況，

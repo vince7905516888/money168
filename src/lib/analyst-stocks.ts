@@ -16,7 +16,7 @@ export function analystName(title: string | null): string {
   return t.replace(/(分析師|今日|盤後|每日|假日|週[一二三四五六日末]).*$/, "").trim() || t || "未標示";
 }
 
-const stripMarks = (s: string) =>
+export const stripMarks = (s: string) =>
   s.replace(/\*\*/g, "").replace(/\s*\[[\d:：\s,，、\-–~～]+\]/g, "").trim();
 
 export function extractStocks(content: string, directory: StockDirEntry[]): MentionedStock[] {

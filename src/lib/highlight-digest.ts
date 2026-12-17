@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { generateWithGemini } from "@/lib/gemini";
 import { getStockDirectory } from "@/lib/tw-stock-directory";
-import { analystName, collectAnalystStocks } from "@/lib/analyst-stocks";
+import { analystName } from "@/lib/analyst-stocks";
+import { buildStockLists } from "@/lib/analyst-stance";
 import { broadcastHighlight, formatHighlight } from "@/lib/highlight-broadcast";
 import { billingAdmin, runTime, taipeiDay } from "@/lib/video-auto";
 
@@ -38,16 +39,15 @@ export async function buildDigest(day: string, userId: string): Promise<{ title:
   if (!result.ok) return result;
   if (!result.text.trim()) return { error: "AI 沒有回應內容" };
 
-  // 共同提到的股票由程式比對，不交給 AI 判斷
   const directory = await getStockDirectory().catch(() => []);
-  const shared = collectAnalystStocks(highlights, directory).filter((s) => s.analysts.length >= 2);
-  const stocks = shared.map((s) => `- **${s.name}（${s.code}）**：${s.analysts.join("、")}`).join("\n");
+  const stocks = await buildStockLists(highlights, directory, userId);
+  if ("error" in stocks) return stocks;
 
   return {
     title: analysts.length === 3 ? "三位分析師總整理" : `分析師總整理（${analysts.join("、")}）`,
     content: [
       result.text.trim(),
-      ...(directory.length > 0 ? [`【兩位以上都提到的股票】\n${stocks || "無"}`] : []),
+      stocks.text,
       "以上由 AI 依當天影片重點彙整，僅供參考，不構成投資建議。",
     ].join("\n\n"),
   };
