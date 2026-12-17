@@ -403,6 +403,8 @@ model PriceAlert {
   triggeredPrice Float?
   notifiedAt     DateTime? // 通知成功送達的時間，沒送達下一輪會再試
   dismissedAt    DateTime? // 使用者按「知道了」的時間
+  toGroup        Boolean   @default(true) // 有連結 Telegram 群組時，這筆提醒要不要也傳到群組
+  groupNotifiedAt DateTime? // 群組那則處理完的時間（已傳送，或到價當時沒有群組要傳）
   createdAt      DateTime  @default(now())
 
   @@index([userId])
@@ -423,6 +425,10 @@ model TelegramLink {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   chatId    String?
   code      String?
+  // 群組另外連結，只傳到價提醒，不傳加碼價、買進價、股數等個人資料
+  groupChatId String?
+  groupTitle  String?
+  groupCode   String?
   updatedAt DateTime @updatedAt
 }
 

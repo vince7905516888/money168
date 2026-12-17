@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
       direction: body.direction === "ABOVE" ? "ABOVE" : "BELOW",
       price,
       note: String(body.note ?? "").trim().slice(0, 200) || null,
+      toGroup: body.toGroup !== false,
       lastPrice,
       lastCheckedAt: lastPrice == null ? null : new Date(),
     },

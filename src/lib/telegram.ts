@@ -11,10 +11,11 @@ interface TgResult<T> {
   ok: boolean;
   result?: T;
   description?: string;
+  parameters?: { migrate_to_chat_id?: number };
 }
 
 interface TgUpdate {
-  message?: { text?: string; chat: { id: number; type: string } };
+  message?: { text?: string; chat: { id: number; type: string; title?: string } };
 }
 
 async function callTelegram<T>(token: string, method: string, body: object = {}): Promise<TgResult<T>> {
@@ -37,42 +38,67 @@ export async function getBotUsername(token: string): Promise<string | null> {
   return me.ok ? me.result?.username ?? null : null;
 }
 
-export async function startTelegramLink(userId: string): Promise<{ url: string; code: string; botUsername: string } | null> {
+export type LinkTarget = "private" | "group";
+
+export async function startTelegramLink(userId: string, target: LinkTarget): Promise<{ url: string; code: string; botUsername: string } | null> {
   const setting = await prisma.telegramSetting.findFirst();
   if (!setting) return null;
   const code = Array.from({ length: 10 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
-  await prisma.telegramLink.upsert({ where: { userId }, update: { code }, create: { userId, code } });
+  const data = target === "group" ? { groupCode: code } : { code };
+  await prisma.telegramLink.upsert({ where: { userId }, update: data, create: { userId, ...data } });
   return { url: `https://t.me/${setting.botUsername}?start=${code}`, code, botUsername: setting.botUsername };
 }
 
-export async function confirmTelegramLink(userId: string): Promise<{ ok: boolean; error?: string }> {
+// 群組裡的機器人預設只收得到指名給它的指令，所以群組用「/link@機器人 代碼」
+const COMMAND = /^\/(start|link)(@\w+)?\s+/i;
+
+export async function confirmTelegramLink(userId: string, target: LinkTarget): Promise<{ ok: boolean; error?: string }> {
   const [setting, link] = await Promise.all([
     prisma.telegramSetting.findFirst(),
     prisma.telegramLink.findUnique({ where: { userId } }),
   ]);
-  if (!setting || !link?.code) return { ok: false, error: "請先按「連結 Telegram」" };
+  const code = target === "group" ? link?.groupCode : link?.code;
+  if (!setting || !code) return { ok: false, error: "請先取得代碼" };
 
   const updates = await callTelegram<TgUpdate[]>(setting.botToken, "getUpdates", { offset: -100, limit: 100, allowed_updates: ["message"] });
   if (!updates.ok) return { ok: false, error: updates.description || "讀取 Telegram 失敗" };
-  const chat = updates.result?.find((u) => u.message?.chat.type === "private" && u.message.text?.replace(/^\/start\s+/, "").trim().toUpperCase() === link.code)?.message?.chat;
-  if (!chat) return { ok: false, error: "還沒收到代碼，請把代碼傳給機器人後再試一次" };
+  const types = target === "group" ? ["group", "supergroup"] : ["private"];
+  const chat = updates.result?.find(
+    (u) => u.message && types.includes(u.message.chat.type) && u.message.text?.replace(COMMAND, "").trim().toUpperCase() === code
+  )?.message?.chat;
+  if (!chat) {
+    return { ok: false, error: target === "group" ? "群組裡還沒收到代碼，請確認機器人已加入群組，並把整行指令傳到群組" : "還沒收到代碼，請把代碼傳給機器人後再試一次" };
+  }
 
-  await prisma.telegramLink.update({ where: { userId }, data: { chatId: String(chat.id), code: null } });
+  await prisma.telegramLink.update({
+    where: { userId },
+    data: target === "group"
+      ? { groupChatId: String(chat.id), groupTitle: chat.title ?? null, groupCode: null }
+      : { chatId: String(chat.id), code: null },
+  });
   return { ok: true };
 }
 
-export async function sendTelegram(userId: string, text: string): Promise<{ ok: boolean; error?: string }> {
+export async function sendTelegram(userId: string, text: string, target: LinkTarget = "private"): Promise<{ ok: boolean; error?: string }> {
   const [setting, link] = await Promise.all([
     prisma.telegramSetting.findFirst(),
     prisma.telegramLink.findUnique({ where: { userId } }),
   ]);
-  if (!setting || !link?.chatId) return { ok: false, error: "尚未連結 Telegram" };
+  let chatId = target === "group" ? link?.groupChatId : link?.chatId;
+  if (!setting || !chatId) return { ok: false, error: target === "group" ? "尚未連結群組" : "尚未連結 Telegram" };
   // Telegram 單則上限 4096 字，太長時從段落空行切成多則
   let rest = text;
   while (rest) {
     const cut = rest.length <= 4000 ? rest.length : rest.lastIndexOf("\n\n", 4000);
     const part = rest.slice(0, cut > 0 ? cut : 4000);
-    const res = await callTelegram(setting.botToken, "sendMessage", { chat_id: link.chatId, text: part });
+    let res: TgResult<unknown> = await callTelegram(setting.botToken, "sendMessage", { chat_id: chatId, text: part });
+    // 群組升級成超級群組時編號會換掉，改用新編號重送並記下來
+    const moved = res.parameters?.migrate_to_chat_id;
+    if (!res.ok && moved && target === "group") {
+      chatId = String(moved);
+      await prisma.telegramLink.update({ where: { userId }, data: { groupChatId: chatId } });
+      res = await callTelegram(setting.botToken, "sendMessage", { chat_id: chatId, text: part });
+    }
     if (!res.ok) return { ok: false, error: res.description || "傳送失敗" };
     rest = rest.slice(part.length).trimStart();
   }

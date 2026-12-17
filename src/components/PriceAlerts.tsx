@@ -17,6 +17,7 @@ export interface PriceAlert {
   triggeredAt: string | null;
   triggeredPrice: number | null;
   dismissedAt: string | null;
+  toGroup: boolean;
 }
 
 export interface AlertTarget {
@@ -69,7 +70,8 @@ interface Props {
 }
 
 export default function PriceAlerts({ alerts, reload, target, onTarget }: Props) {
-  const act = async (id: string, action: "dismiss" | "rearm" | "delete") => {
+  const [group, setGroup] = useState<string | null>(null);
+  const act = async (id: string, action: "dismiss" | "rearm" | "delete" | "groupOn" | "groupOff") => {
     const res = action === "delete"
       ? await authFetch(`/api/price-alerts/${id}`, { method: "DELETE" })
       : await authFetch(`/api/price-alerts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
@@ -88,7 +90,7 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
         </div>
         <button type="button" onClick={() => onTarget(EMPTY)} className="text-sm text-indigo-600 font-medium hover:underline whitespace-nowrap">+ 新增提醒</button>
       </div>
-      <TelegramLinkBar />
+      <TelegramLinkBar group={group} onGroup={setGroup} />
       {sorted.length === 0 ? (
         <p className="px-5 py-5 text-sm text-slate-400">還沒有設定提醒</p>
       ) : (
@@ -107,6 +109,11 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
                   {a.note && <p className="text-xs text-slate-500 mt-0.5 break-words">{a.note}</p>}
                 </div>
                 <div className="flex gap-1.5">
+                  {group && !a.triggeredAt && (
+                    <button type="button" aria-pressed={a.toGroup} title={`${a.toGroup ? "會" : "不會"}傳到「${group}」`}
+                      className={a.toGroup ? btn.replace("text-slate-600", "text-indigo-600") : btn.replace("text-slate-600", "text-slate-400")}
+                      onClick={() => act(a.id, a.toGroup ? "groupOff" : "groupOn")}>群組：{a.toGroup ? "開" : "關"}</button>
+                  )}
                   {hit && <button type="button" className={btn} onClick={() => act(a.id, "dismiss")}>知道了</button>}
                   {a.triggeredAt && <button type="button" className={btn} onClick={() => act(a.id, "rearm")}>重新啟用</button>}
                   <button type="button" className={btn} onClick={() => { if (confirm(`刪除「${alertTitle(a)}」？`)) act(a.id, "delete"); }}>刪除</button>
@@ -116,13 +123,13 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
           })}
         </ul>
       )}
-      {target && <AlertModal initial={target} onClose={() => onTarget(null)} onSaved={() => { onTarget(null); reload(); }} />}
+      {target && <AlertModal initial={target} group={group} onClose={() => onTarget(null)} onSaved={() => { onTarget(null); reload(); }} />}
     </div>
   );
 }
 
-function AlertModal({ initial, onClose, onSaved }: { initial: AlertTarget; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ ...initial, direction: "BELOW", price: "", note: "" });
+function AlertModal({ initial, group, onClose, onSaved }: { initial: AlertTarget; group: string | null; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ ...initial, direction: "BELOW", price: "", note: "", toGroup: true });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const cls = "w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:border-indigo-400 transition-colors";
@@ -168,6 +175,12 @@ function AlertModal({ initial, onClose, onSaved }: { initial: AlertTarget; onClo
         <label className="block text-xs text-slate-500">備註（選填，會一起通知）
           <input value={form.note} maxLength={200} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="例如 重新評估目標價及加碼策略" className={`${cls} mt-1`} />
         </label>
+        {group && (
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={form.toGroup} onChange={(e) => setForm({ ...form, toGroup: e.target.checked })} />
+            也傳到「{group}」（群組的人看得到備註）
+          </label>
+        )}
         {error && <p className="text-sm text-red-500">{error}</p>}
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 border border-slate-200 rounded-lg py-2.5 text-sm text-slate-600 hover:bg-slate-50">取消</button>
