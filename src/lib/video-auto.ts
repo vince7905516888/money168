@@ -2,11 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { summarizeVideo } from "@/lib/video-summary";
 import { broadcastHighlight, formatHighlight } from "@/lib/highlight-broadcast";
 
-// 每日影片重點自動整理：每天晚上 8 點（台灣時間）讀取來源頻道的 YouTube 更新清單，
+// 每日影片重點自動整理：每天晚上 6 點（台灣時間）讀取來源頻道的 YouTube 更新清單，
 // 取當天最新的一支影片請 Gemini 整理，新增到「每日影片重點」，並同步到 Telegram。
-const RUN_HOUR = 20;
+const RUN_HOUR = 18;
 const TICK_MS = 60 * 1000;
-const RETRY_INTERVAL_MS = 15 * 60 * 1000; // 8 點沒成功的（Gemini 忙線、網站剛好重啟），當天午夜前每 15 分鐘補做
+const RETRY_INTERVAL_MS = 15 * 60 * 1000; // 6 點還沒上傳或沒成功的（Gemini 忙線、網站剛好重啟），當天午夜前每 15 分鐘再檢查
 const MAX_ATTEMPTS = 5; // 影片剛上架時 Gemini 可能還讀不到，隔一輪再試
 const STALE_MS = 30 * 60 * 1000; // 處理到一半網站重新部署時，超過這個時間就當作中斷、重新處理
 
@@ -45,11 +45,13 @@ export function matchesSource(video: FeedVideo, source: { includeText: string; e
 export const taipeiDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
 const runTime = (day: string) => new Date(`${day}T${RUN_HOUR}:00:00+08:00`).getTime();
 
-// 當天晚上 8 點前發布、符合規則的影片中最新的一支；固定以 8 點為準，補做時才會選到同一支
+// 當天晚上 6 點前發布、符合規則的影片中最新的一支；6 點前沒有的話，取之後最早上傳的一支。
+// 固定以 6 點為準，補做時才會選到同一支
 export function latestOfDay(videos: FeedVideo[], source: { includeText: string; excludeText: string }, day: string): FeedVideo | undefined {
-  return videos
-    .filter((v) => taipeiDay(v.published) === day && v.published.getTime() <= runTime(day) && matchesSource(v, source))
-    .sort((a, b) => b.published.getTime() - a.published.getTime())[0];
+  const matched = videos
+    .filter((v) => taipeiDay(v.published) === day && matchesSource(v, source))
+    .sort((a, b) => a.published.getTime() - b.published.getTime());
+  return matched.filter((v) => v.published.getTime() <= runTime(day)).at(-1) ?? matched[0];
 }
 
 type Source = { id: string; highlightTitle: string };
@@ -105,7 +107,7 @@ async function processVideo(source: Source, video: VideoRef, day: string, userId
 // 用量記在最高權限管理員名下，跟後台手動整理一致
 const billingAdmin = () => prisma.user.findFirst({ where: { role: "ADMIN", isSuperAdmin: true }, select: { id: true } });
 
-// 後台按「重試」：直接重做那一支，不受每天 8 點與次數上限限制
+// 後台按「重試」：直接重做那一支，不受每天執行時間與次數上限限制
 export async function retryVideoJob(id: string): Promise<(() => Promise<void>) | null> {
   const job = await prisma.videoAutoJob.findUnique({ where: { id }, include: { source: true } });
   const admin = await billingAdmin();
@@ -142,7 +144,7 @@ export async function checkVideoSources(day: string): Promise<void> {
 
 let lastRun = 0;
 
-// 每分鐘看一次時間：過了晚上 8 點就執行。網站在 8 點剛好重啟也會補上，已整理過的不會重做
+// 每分鐘看一次時間：過了晚上 6 點就執行。網站在 6 點剛好重啟也會補上，已整理過的不會重做
 export async function tick(now = new Date()): Promise<void> {
   const day = taipeiDay(now);
   const start = runTime(day);
