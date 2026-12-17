@@ -1,7 +1,8 @@
-// LINE 推送依則數計費、手機上長文難讀，只推重點中的重點，完整內容放網站連結。
+// LINE 推送依則數計費、手機上長文難讀，只推重點中的重點：最多 3 點，不附網站連結（網站有閱讀權限）。
 // 輸入是 formatHighlight 產生的 markdown（第一行標題，內容以【段落】分段）。
 
 const MAX_POINT = 60; // 每一點最多幾個字
+const MAX_POINTS = 3; // 最多幾點
 
 const clean = (s: string) =>
   s.replace(/\*\*/g, "").replace(/\s*\[[\d:：\s,，、\-–~～]+\]/g, "").replace(/^\s*([*\-•・]|\d+\.)\s*/, "").trim();
@@ -43,26 +44,24 @@ function firstClause(line: string): string {
 const points = (lines: string[] = [], n: number) =>
   lines.map(clean).filter((l) => l && l !== "無" && !/^以上(為|由)/.test(l) && !/^https?:\/\//.test(l)).slice(0, n).map((l) => `・${firstClause(l)}`);
 
-export function toLineBrief(markdown: string, siteUrl?: string): string {
+export function toLineBrief(markdown: string): string {
   const [title, ...rest] = markdown.replace(/\r\n/g, "\n").split("\n");
   const body = rest.join("\n");
   const s = sections(body);
-  const more = siteUrl ? `完整內容：${siteUrl}` : "";
   const block = (heading: string, lines: string[]) => (lines.length > 0 ? `【${heading}】\n${lines.join("\n")}` : "");
   let parts: string[];
 
   if (s.has("推薦布局的股票")) {
+    // 總整理：一句話總結＋推薦布局；當天沒有推薦布局就列多位看好的股票
+    const picks = stockLines(s.get("推薦布局的股票"), true).slice(0, MAX_POINTS);
     parts = [
       clean(s.get("一句話總結")?.join(" ") ?? ""),
-      block("推薦布局", stockLines(s.get("推薦布局的股票"), true)),
-      block("可續抱", stockLines(s.get("已持有可續抱的股票"), true)),
-      block("多位看好", stockLines(s.get("兩位以上都看好的股票"), false)),
-      block("看法不同", stockLines(s.get("看法不同或有人偏保守的股票"), false)),
+      picks.length > 0 ? block("推薦布局", picks) : block("多位看好", stockLines(s.get("兩位以上都看好的股票"), false)),
     ];
   } else if (s.has("重點摘要")) {
-    parts = [block("重點", points(s.get("重點摘要"), 3)), block("操作建議", points(s.get("操作建議"), 2))];
+    parts = [block("重點", points(s.get("重點摘要"), MAX_POINTS))];
   } else {
     return markdown; // 跑馬燈公告等短內容照原文
   }
-  return [clean(title), ...parts, [more, "僅供參考，不構成投資建議"].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
+  return [clean(title), ...parts, "僅供參考，不構成投資建議"].filter(Boolean).join("\n\n");
 }

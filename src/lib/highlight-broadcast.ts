@@ -32,8 +32,7 @@ async function broadcastLine(markdown: string, digest: boolean): Promise<void> {
     where: { OR: [{ lineUserId: { not: null }, highlightsPrivate: { in: wanted } }, { groupId: { not: null }, highlightsGroup: { in: wanted } }] },
     include: { user: { select: { id: true, role: true, isActive: true } } },
   });
-  const domain = process.env.RAILWAY_PUBLIC_DOMAIN;
-  const brief = toLineBrief(markdown, domain ? `https://${domain}/market/stock-highlights` : undefined);
+  const brief = toLineBrief(markdown);
   const sent = new Set<string>(); // 同一個群組或同一個 LINE 帳號只推一次
   for (const link of links) {
     if (!(await canSeeHighlights(link.user))) continue;
