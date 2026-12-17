@@ -51,7 +51,7 @@ export default function TelegramSettingsPage() {
           <li>在 Telegram 搜尋 <span className="text-slate-50 font-medium">@BotFather</span>（有藍勾勾的那個），傳送 <code className="text-indigo-300">/newbot</code></li>
           <li>照指示取一個顯示名稱，再取一個以 <code className="text-indigo-300">bot</code> 結尾的帳號</li>
           <li>把它給你的金鑰貼到下面，按「儲存」</li>
-          <li>用會員帳號登入，到「投資策略」頁按「連結 Telegram」</li>
+          <li>到「個股到價提醒」選擇會員，按「連結 Telegram」產生代碼</li>
         </ol>
         <form onSubmit={handleSave} className="space-y-4">
           <div>

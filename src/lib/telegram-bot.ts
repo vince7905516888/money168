@@ -148,7 +148,7 @@ export async function handleTelegramMessage(msg: TgMessage): Promise<void> {
   const explicit = !isGroup || command?.[1].toLowerCase() === "q";
   const link = await prisma.telegramLink.findFirst({ where: { chatId: String(msg.from.id) }, orderBy: { updatedAt: "desc" } });
   if (!link) {
-    if (explicit) await reply("你還沒連結 MoneyFlow 帳號，請到網站「投資策略」頁按「連結 Telegram」。");
+    if (explicit) await reply("你還沒連結 MoneyFlow 帳號，請管理員在後台「個股到價提醒」幫你產生連結代碼。");
     return;
   }
   if (isGroup && link.groupChatId !== chatId) return;

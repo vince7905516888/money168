@@ -33,6 +33,7 @@ const configItemsAll = [
   { href: "/admin/config/mail", label: "寄信設定", superOnly: true },
   { href: "/admin/config/telegram", label: "Telegram 設定", superOnly: true },
   { href: "/admin/config/line", label: "LINE 設定", superOnly: true },
+  { href: "/admin/config/price-alerts", label: "個股到價提醒", superOnly: true },
   { href: "/admin/settings/layout", label: "前台欄目排版", superOnly: true },
 ];
 

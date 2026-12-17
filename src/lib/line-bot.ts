@@ -40,8 +40,8 @@ export async function handleLineEvent(event: LineEvent): Promise<void> {
   const reply = (text: string) => replyLine(token, text);
   const isGroup = source.type === "group";
 
-  if (event.type === "follow") return reply(`歡迎使用 MoneyFlow！\n\n請到網站「投資策略」頁按「連結 LINE」，把代碼傳到這裡完成連結。\n\n${HELP}`);
-  if (event.type === "join") return reply("大家好，我是 MoneyFlow。請到網站「投資策略」頁按「連結 LINE 群組」，把代碼傳到這個群組完成連結。");
+  if (event.type === "follow") return reply(`歡迎使用 MoneyFlow！\n\n請管理員在後台「個股到價提醒」幫你產生連結代碼，再把代碼傳到這裡。\n\n${HELP}`);
+  if (event.type === "join") return reply("大家好，我是 MoneyFlow。請管理員在後台「個股到價提醒」產生群組連結代碼，再把代碼傳到這個群組。");
   if (event.type !== "message" || event.message?.type !== "text") return;
   if (source.type === "room") return; // 多人聊天室不支援，只支援群組與私人對話
 
@@ -63,7 +63,7 @@ export async function handleLineEvent(event: LineEvent): Promise<void> {
   const explicit = !isGroup || /^查/.test(body);
   const link = await prisma.lineLink.findFirst({ where: { lineUserId: source.userId }, orderBy: { updatedAt: "desc" } });
   if (!link) {
-    if (explicit) await reply("你還沒連結 MoneyFlow 帳號，請到網站「投資策略」頁按「連結 LINE」。");
+    if (explicit) await reply("你還沒連結 MoneyFlow 帳號，請管理員在後台「個股到價提醒」幫你產生連結代碼。");
     return;
   }
   if (isGroup && link.groupId !== source.groupId) return;

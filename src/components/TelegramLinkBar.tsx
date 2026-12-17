@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import { withUser } from "@/lib/acting-user-client";
 
 interface Status { configured: boolean; linked: boolean; highlightsPrivate: boolean; highlightsGroup: boolean }
 interface Pending { url: string; code: string; botUsername: string }
@@ -18,10 +19,11 @@ const DONE: Partial<Record<Action, string>> = {
 interface Props {
   group: string | null; // 已連結的群組名稱
   onGroup: (title: string | null) => void;
+  userId?: string; // 後台代會員操作時的會員編號
 }
 
 // Telegram 連結狀態：私人對話與群組各自連結，流程都是「取得代碼 → 傳到 Telegram → 回來按完成」
-export default function TelegramLinkBar({ group, onGroup }: Props) {
+export default function TelegramLinkBar({ group, onGroup, userId }: Props) {
   const [status, setStatus] = useState<Status | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [groupPending, setGroupPending] = useState<Pending | null>(null);
@@ -29,18 +31,18 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    fetch("/api/telegram-link")
+    fetch(withUser("/api/telegram-link", userId))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { setStatus(d); onGroup(d?.group ?? null); })
       .catch(() => {});
-  }, [onGroup]);
+  }, [onGroup, userId]);
 
   if (!status) return null;
 
   const call = async (action: Action) => {
     setBusy(true);
     setMessage("");
-    const res = await authFetch("/api/telegram-link", {
+    const res = await authFetch(withUser("/api/telegram-link", userId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action }),
@@ -57,7 +59,7 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
   const unlink = async (target: "private" | "group") => {
     const where = target === "group" ? "群組" : "Telegram";
     if (!confirm(`取消連結後就不會再傳通知到${where}，確定嗎？`)) return;
-    const res = await authFetch(`/api/telegram-link?target=${target}`, { method: "DELETE" });
+    const res = await authFetch(withUser(`/api/telegram-link?target=${target}`, userId), { method: "DELETE" });
     if (!res.ok) return setMessage("操作失敗，請再試一次");
     if (target === "group") onGroup(null);
     else setStatus({ ...status, linked: false });
@@ -65,7 +67,7 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
   };
   const toggle = async (key: "highlightsPrivate" | "highlightsGroup", on: boolean) => {
     setStatus({ ...status, [key]: on });
-    const res = await authFetch("/api/telegram-link", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: on }) }).catch(() => null);
+    const res = await authFetch(withUser("/api/telegram-link", userId), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: on }) }).catch(() => null);
     if (!res?.ok) { setStatus(status); setMessage("操作失敗，請再試一次"); }
   };
   const copy = (text: string) =>
@@ -83,7 +85,7 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
   return (
     <div className="px-5 py-2.5 space-y-2 text-xs text-slate-500 bg-slate-50 border-b border-slate-100">
       {!status.configured ? (
-        <p>Telegram 通知尚未啟用，請先到後台「Telegram 設定」貼上機器人金鑰</p>
+        <p>Telegram 通知尚未啟用，請先到「Telegram 設定」貼上機器人金鑰</p>
       ) : (
         <>
           <div className={row}>

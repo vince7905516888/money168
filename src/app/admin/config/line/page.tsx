@@ -91,7 +91,7 @@ export default function LineSettingsPage() {
           <li>Webhook 網址會自動設定，不用自己填</li>
           <li>到「Messaging API」分頁，打開「Use webhook」</li>
           <li>到 LINE 官方帳號管理後台的「回應設定」：關閉「自動回應訊息」，並允許「加入群組或多人聊天室」</li>
-          <li>用會員帳號登入，到「投資策略」頁按「連結 LINE」</li>
+          <li>到「個股到價提醒」選擇會員，按「連結 LINE」產生代碼</li>
         </ol>
         <p className="text-xs text-slate-400 mb-5">費用：主動推送依收到的人數計算則數，推到 10 人群組一次算 10 則；查個股、選單是回覆，不計則數。輕用量方案每月 200 則</p>
         <form onSubmit={handleSave} className="space-y-4">

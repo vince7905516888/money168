@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { actingUserId } from "@/lib/acting-user";
 import { prisma } from "@/lib/prisma";
 import { LINE_MODES, lineSetting, pushLine, startLineLink, type LineMode, type LineTarget } from "@/lib/line";
 
-export async function GET() {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
-  const [setting, link] = await Promise.all([lineSetting(), prisma.lineLink.findUnique({ where: { userId: session.user.id } })]);
+export async function GET(req: NextRequest) {
+  const acting = await actingUserId(req);
+  if ("response" in acting) return acting.response;
+  const userId = acting.userId;
+  const [setting, link] = await Promise.all([lineSetting(), prisma.lineLink.findUnique({ where: { userId: userId } })]);
   return NextResponse.json({
     configured: !!setting,
     basicId: setting?.basicId ?? null,
@@ -23,10 +24,10 @@ const NOT_YET = {
 };
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
+  const acting = await actingUserId(req);
+  if ("response" in acting) return acting.response;
+  const userId = acting.userId;
   const { action } = await req.json().catch(() => ({ action: undefined }));
-  const userId = session.user.id;
   const target: LineTarget = String(action).startsWith("group") ? "group" : "private";
 
   if (action === "start" || action === "groupStart") {
@@ -53,23 +54,25 @@ export async function POST(req: NextRequest) {
 
 // 股市要點要推送哪些：OFF 不推、DIGEST 只推每晚的總整理、ALL 全部
 export async function PATCH(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
+  const acting = await actingUserId(req);
+  if ("response" in acting) return acting.response;
+  const userId = acting.userId;
   const body = await req.json().catch(() => ({}));
   const data: { highlightsPrivate?: LineMode; highlightsGroup?: LineMode } = {};
   if (LINE_MODES.includes(body.highlightsPrivate)) data.highlightsPrivate = body.highlightsPrivate;
   if (LINE_MODES.includes(body.highlightsGroup)) data.highlightsGroup = body.highlightsGroup;
-  const { count } = await prisma.lineLink.updateMany({ where: { userId: session.user.id }, data });
+  const { count } = await prisma.lineLink.updateMany({ where: { userId: userId }, data });
   if (count === 0) return NextResponse.json({ error: "請先連結 LINE" }, { status: 400 });
   return NextResponse.json({ ok: true });
 }
 
 // ?target=group 只取消群組，否則只取消私人對話
 export async function DELETE(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "未登入" }, { status: 401 });
+  const acting = await actingUserId(req);
+  if ("response" in acting) return acting.response;
+  const userId = acting.userId;
   await prisma.lineLink.updateMany({
-    where: { userId: session.user.id },
+    where: { userId: userId },
     data: req.nextUrl.searchParams.get("target") === "group"
       ? { groupId: null, groupName: null, groupCode: null }
       : { lineUserId: null, code: null },

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import { withUser } from "@/lib/acting-user-client";
 
 type Mode = "OFF" | "DIGEST" | "ALL";
 interface Status { configured: boolean; basicId: string | null; linked: boolean; group: string | null; highlightsPrivate: Mode; highlightsGroup: Mode }
@@ -17,7 +18,7 @@ const DONE: Partial<Record<Action, string>> = {
 const MODE_LABEL: Record<Mode, string> = { OFF: "不推送", DIGEST: "只推每晚總整理", ALL: "全部股市要點" };
 
 // LINE 連結：跟 Telegram 一樣「取得代碼 → 傳給官方帳號 → 回來按完成」，私人對話與群組各自連結
-export default function LineLinkBar() {
+export default function LineLinkBar({ userId }: { userId?: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [groupPending, setGroupPending] = useState<Pending | null>(null);
@@ -25,15 +26,15 @@ export default function LineLinkBar() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    fetch("/api/line-link").then((r) => (r.ok ? r.json() : null)).then(setStatus).catch(() => {});
-  }, []);
+    fetch(withUser("/api/line-link", userId)).then((r) => (r.ok ? r.json() : null)).then(setStatus).catch(() => {});
+  }, [userId]);
 
   if (!status?.configured) return null;
 
   const call = async (action: Action) => {
     setBusy(true);
     setMessage("");
-    const res = await authFetch("/api/line-link", {
+    const res = await authFetch(withUser("/api/line-link", userId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action }),
@@ -49,14 +50,14 @@ export default function LineLinkBar() {
   };
   const unlink = async (target: "private" | "group") => {
     if (!confirm(`取消連結後就不會再推送到 LINE${target === "group" ? "群組" : ""}，確定嗎？`)) return;
-    const res = await authFetch(`/api/line-link?target=${target}`, { method: "DELETE" });
+    const res = await authFetch(withUser(`/api/line-link?target=${target}`, userId), { method: "DELETE" });
     if (!res.ok) return setMessage("操作失敗，請再試一次");
     setStatus(target === "group" ? { ...status, group: null } : { ...status, linked: false });
     setMessage("");
   };
   const setMode = async (key: "highlightsPrivate" | "highlightsGroup", mode: Mode) => {
     setStatus({ ...status, [key]: mode });
-    const res = await authFetch("/api/line-link", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: mode }) }).catch(() => null);
+    const res = await authFetch(withUser("/api/line-link", userId), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: mode }) }).catch(() => null);
     if (!res?.ok) { setStatus(status); setMessage("操作失敗，請再試一次"); }
   };
   const copy = (text: string) =>

@@ -5,6 +5,7 @@ import { authFetch } from "@/lib/api-fetch";
 import NumberInput from "@/components/ui/NumberInput";
 import TelegramLinkBar from "@/components/TelegramLinkBar";
 import LineLinkBar from "@/components/LineLinkBar";
+import { withUser } from "@/lib/acting-user-client";
 
 export interface PriceAlert {
   id: string;
@@ -30,15 +31,15 @@ export interface AlertTarget {
 export const alertTitle = (a: PriceAlert) => `${a.name || a.code}（${a.code}）${a.direction === "ABOVE" ? "漲到" : "跌破"} ${a.price} 元`;
 export const isActiveHit = (a: PriceAlert) => !!a.triggeredAt && !a.dismissedAt;
 
-export function usePriceAlerts() {
+export function usePriceAlerts(userId?: string) {
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
   const reload = useCallback(
     () =>
-      fetch("/api/price-alerts")
+      fetch(withUser("/api/price-alerts", userId))
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (Array.isArray(d)) setAlerts(d); })
+        .then((d) => setAlerts(Array.isArray(d) ? d : []))
         .catch(() => {}),
-    []
+    [userId]
   );
   useEffect(() => { reload(); }, [reload]);
   return { alerts, reload };
@@ -68,14 +69,15 @@ interface Props {
   // 有值時開啟新增視窗，由頁面控制，個股列的按鈕才能帶入股票
   target: AlertTarget | null;
   onTarget: (t: AlertTarget | null) => void;
+  userId?: string; // 後台代會員操作時的會員編號
 }
 
-export default function PriceAlerts({ alerts, reload, target, onTarget }: Props) {
+export default function PriceAlerts({ alerts, reload, target, onTarget, userId }: Props) {
   const [group, setGroup] = useState<string | null>(null);
   const act = async (id: string, action: "dismiss" | "rearm" | "delete" | "groupOn" | "groupOff") => {
     const res = action === "delete"
-      ? await authFetch(`/api/price-alerts/${id}`, { method: "DELETE" })
-      : await authFetch(`/api/price-alerts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      ? await authFetch(withUser(`/api/price-alerts/${id}`, userId), { method: "DELETE" })
+      : await authFetch(withUser(`/api/price-alerts/${id}`, userId), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
     if (!res.ok) alert("操作失敗，請再試一次");
     reload();
   };
@@ -83,7 +85,7 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
   const btn = "text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-600 px-2.5 py-1 hover:bg-slate-50";
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-6 max-w-3xl">
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-6">
       <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-50">
         <div>
           <h2 className="font-semibold text-slate-900">個股到價提醒</h2>
@@ -91,8 +93,8 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
         </div>
         <button type="button" onClick={() => onTarget(EMPTY)} className="text-sm text-indigo-600 font-medium hover:underline whitespace-nowrap">+ 新增提醒</button>
       </div>
-      <TelegramLinkBar group={group} onGroup={setGroup} />
-      <LineLinkBar />
+      <TelegramLinkBar group={group} onGroup={setGroup} userId={userId} />
+      <LineLinkBar userId={userId} />
       {sorted.length === 0 ? (
         <p className="px-5 py-5 text-sm text-slate-400">還沒有設定提醒</p>
       ) : (
@@ -125,12 +127,12 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
           })}
         </ul>
       )}
-      {target && <AlertModal initial={target} group={group} onClose={() => onTarget(null)} onSaved={() => { onTarget(null); reload(); }} />}
+      {target && <AlertModal initial={target} group={group} userId={userId} onClose={() => onTarget(null)} onSaved={() => { onTarget(null); reload(); }} />}
     </div>
   );
 }
 
-function AlertModal({ initial, group, onClose, onSaved }: { initial: AlertTarget; group: string | null; onClose: () => void; onSaved: () => void }) {
+function AlertModal({ initial, group, userId, onClose, onSaved }: { initial: AlertTarget; group: string | null; userId?: string; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState({ ...initial, direction: "BELOW", price: "", note: "", toGroup: true });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -140,7 +142,7 @@ function AlertModal({ initial, group, onClose, onSaved }: { initial: AlertTarget
     e.preventDefault();
     setSaving(true);
     setError("");
-    const res = await authFetch("/api/price-alerts", {
+    const res = await authFetch(withUser("/api/price-alerts", userId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),

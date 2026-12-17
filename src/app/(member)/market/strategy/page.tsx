@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import { BATCH_FIELDS, batchStatus, fmtPrice, lastBuysByCode, type BatchStatus, type LastBuy } from "@/lib/batch-status";
-import PriceAlerts, { AlertBell, usePriceAlerts, type AlertTarget } from "@/components/PriceAlerts";
 import { computeHoldings, type HoldingInput } from "@/lib/stock-holdings";
 import NumberInput from "@/components/ui/NumberInput";
 
@@ -135,8 +134,6 @@ const inputCls = "min-w-0 bg-transparent border-0 focus:ring-1 focus:ring-indigo
 
 export default function StrategyPage() {
   const [rows, setRows] = useState<StrategyRow[]>([]);
-  const { alerts, reload: reloadAlerts } = usePriceAlerts();
-  const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
   const [loading, setLoading] = useState(true);
   const [feeRate, setFeeRate] = useState(DEFAULT_FEE_RATE);
   const [netAmountByCode, setNetAmountByCode] = useState<Record<string, number>>({});
@@ -492,7 +489,6 @@ export default function StrategyPage() {
         </div>
       </div>
 
-      <PriceAlerts alerts={alerts} reload={reloadAlerts} target={alertTarget} onTarget={setAlertTarget} />
 
       {/* 馬丁格爾策略模版 */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-6 max-w-2xl">
@@ -601,7 +597,6 @@ export default function StrategyPage() {
                   <th className="px-2 py-2.5 text-right font-semibold" title="可手動輸入；如果代碼有對應到投資頁的持股，按「同步持股」會自動覆蓋">股數</th>
                   <th className="px-2 py-2.5 text-right font-semibold" title="可手動輸入；如果代碼有對應到投資頁的持股，按「同步持股」會自動覆蓋">均價</th>
                   <th className="px-2 py-2.5 text-right font-semibold" title="台股唯讀，自動抓永豐/證交所報價；虛擬貨幣常見幣別自動抓 Kraken 報價並換算成台幣；美股與其餘幣別沒有自動報價來源，需手動輸入">當前</th>
-                  <th className="px-2 py-2.5 text-center font-semibold">到價提醒</th>
                   <th className="px-2 py-2.5 text-right font-semibold" title="投資頁記錄裡最後一筆買進的價格與日期">最後買進</th>
                   <th className="px-2 py-2.5 text-left font-semibold">配息日</th>
                   <th className="px-2 py-2.5 text-right font-semibold">金額</th>
@@ -668,12 +663,6 @@ export default function StrategyPage() {
                       {row.assetType === "STOCK"
                         ? readonlyCol(row.currentPrice, "right", "w-24", "自動抓報價")
                         : numCol(row, "currentPrice", row.assetType === "CRYPTO" ? "常見幣別自動抓價（台幣）" : "手動輸入目前股價", "w-24")}
-                      <td className="px-2 py-2 border-b border-slate-50 text-center">
-                        {row.assetType !== "CRYPTO" && row.stockCode.trim() && (
-                          <AlertBell alerts={alerts} onClick={setAlertTarget}
-                            target={{ assetType: row.assetType === "USSTOCK" ? "USSTOCK" : "STOCK", code: row.stockCode, name: row.stockName }} />
-                        )}
-                      </td>
                       <td className="px-2 py-2 border-b border-slate-50 text-right whitespace-nowrap">
                         {lastBuy ? (
                           <>

@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import StockBankCheck from "@/components/StockBankCheck";
-import PriceAlerts, { AlertBell, usePriceAlerts, type AlertTarget } from "@/components/PriceAlerts";
 import { computeStockLedger, NO_REALIZE_NOTE, type SaleResult } from "@/lib/stock-holdings";
 import { getTodayTW, monthRange } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
@@ -85,8 +84,6 @@ function settlementDate(tradeDate: string): string {
 }
 
 export default function StockPage() {
-  const { alerts, reload: reloadAlerts } = usePriceAlerts();
-  const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -585,7 +582,6 @@ export default function StockPage() {
       <StockBankCheck refreshKey={investments}
         onEditTrade={(id) => { const inv = investments.find((i) => i.id === id); if (inv) openEdit(inv); }} />
 
-      <PriceAlerts alerts={alerts} reload={reloadAlerts} target={alertTarget} onTarget={setAlertTarget} />
 
       {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
@@ -713,9 +709,6 @@ export default function StockPage() {
                     <td className="px-4 py-3 text-right">
                       {isCurrentHoldingsMonth && (
                         <div className="flex justify-end gap-1.5">
-                          {h.code && h.code !== "—" && (
-                            <AlertBell alerts={alerts} onClick={setAlertTarget} target={{ assetType: "STOCK", code: h.code, name: h.name }} />
-                          )}
                           <button type="button" onClick={() => openCalibrate(h)}
                             className="text-xs font-semibold text-violet-600 border border-violet-200 rounded-lg px-2.5 py-1 hover:bg-violet-50">校正</button>
                         </div>

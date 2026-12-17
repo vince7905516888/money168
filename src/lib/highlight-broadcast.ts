@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getVisiblePageKeys } from "@/lib/permissions";
 import { sendTelegram } from "@/lib/telegram";
 import { pushLine } from "@/lib/line";
+import { toLineBrief } from "@/lib/line-brief";
 
 // 影片重點是 markdown 寫法，轉成 Telegram HTML：**粗體** 照樣粗體，其他符號整理掉
 export function toTelegramHtml(markdown: string): string {
@@ -31,6 +32,8 @@ async function broadcastLine(markdown: string, digest: boolean): Promise<void> {
     where: { OR: [{ lineUserId: { not: null }, highlightsPrivate: { in: wanted } }, { groupId: { not: null }, highlightsGroup: { in: wanted } }] },
     include: { user: { select: { id: true, role: true, isActive: true } } },
   });
+  const domain = process.env.RAILWAY_PUBLIC_DOMAIN;
+  const brief = toLineBrief(markdown, domain ? `https://${domain}/market/stock-highlights` : undefined);
   const sent = new Set<string>(); // 同一個群組或同一個 LINE 帳號只推一次
   for (const link of links) {
     if (!(await canSeeHighlights(link.user))) continue;
@@ -41,7 +44,7 @@ async function broadcastLine(markdown: string, digest: boolean): Promise<void> {
     for (const to of targets) {
       if (sent.has(to)) continue;
       sent.add(to);
-      const res = await pushLine(to, markdown);
+      const res = await pushLine(to, brief);
       if (!res.ok) console.error("[highlight] LINE 推送失敗:", res.error);
     }
   }
