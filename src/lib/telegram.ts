@@ -67,7 +67,14 @@ export async function sendTelegram(userId: string, text: string): Promise<{ ok: 
     prisma.telegramLink.findUnique({ where: { userId } }),
   ]);
   if (!setting || !link?.chatId) return { ok: false, error: "尚未連結 Telegram" };
-  // Telegram 單則上限 4096 字
-  const res = await callTelegram(setting.botToken, "sendMessage", { chat_id: link.chatId, text: text.slice(0, 4000) });
-  return res.ok ? { ok: true } : { ok: false, error: res.description || "傳送失敗" };
+  // Telegram 單則上限 4096 字，太長時從段落空行切成多則
+  let rest = text;
+  while (rest) {
+    const cut = rest.length <= 4000 ? rest.length : rest.lastIndexOf("\n\n", 4000);
+    const part = rest.slice(0, cut > 0 ? cut : 4000);
+    const res = await callTelegram(setting.botToken, "sendMessage", { chat_id: link.chatId, text: part });
+    if (!res.ok) return { ok: false, error: res.description || "傳送失敗" };
+    rest = rest.slice(part.length).trimStart();
+  }
+  return { ok: true };
 }

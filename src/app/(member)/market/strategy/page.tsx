@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import { BATCH_FIELDS, batchStatus, fmtPrice, lastBuysByCode, type BatchStatus, type LastBuy } from "@/lib/batch-status";
 import PriceAlerts, { AlertBell, usePriceAlerts, type AlertTarget } from "@/components/PriceAlerts";
 import { computeHoldings, type HoldingInput } from "@/lib/stock-holdings";
 import NumberInput from "@/components/ui/NumberInput";
@@ -94,7 +95,11 @@ function toRow(e: RawEntry): StrategyRow {
   };
 }
 
-const BATCH_FIELDS = ["batch1", "batch2", "batch3", "batch4", "batch5", "batch6", "batch7", "batch8", "batch9", "batch10"] as const;
+const BATCH_COLOR: Record<BatchStatus, { cell: string; text: string; hint: string }> = {
+  BOUGHT: { cell: "bg-emerald-100", text: "text-emerald-700 font-semibold", hint: "最後買進價已買到這批" },
+  REACHED: { cell: "bg-red-100", text: "text-red-600 font-semibold", hint: "現價已跌到，還沒買到這批" },
+  WAITING: { cell: "", text: "text-slate-700", hint: "還沒跌到" },
+};
 
 function calcRow(row: StrategyRow, feeRate: number, syncedTotal: number | undefined) {
   const shares = parseFloat(row.shares) || 0;
@@ -135,6 +140,7 @@ export default function StrategyPage() {
   const [loading, setLoading] = useState(true);
   const [feeRate, setFeeRate] = useState(DEFAULT_FEE_RATE);
   const [netAmountByCode, setNetAmountByCode] = useState<Record<string, number>>({});
+  const [lastBuys, setLastBuys] = useState<Record<string, LastBuy>>({});
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
 
@@ -274,6 +280,13 @@ export default function StrategyPage() {
     addToNetMap("USSTOCK", Array.isArray(usstockInvData) ? usstockInvData : []);
     addToNetMap("CRYPTO", Array.isArray(cryptoInvData) ? cryptoInvData : []);
     setNetAmountByCode(netMap);
+
+    const buys: Record<string, LastBuy> = {};
+    for (const [type, list] of [["STOCK", stockInvData], ["USSTOCK", usstockInvData]] as const) {
+      if (!Array.isArray(list)) continue;
+      for (const [code, buy] of lastBuysByCode(list)) buys[`${type}:${code}`] = buy;
+    }
+    setLastBuys(buys);
 
     setLoading(false);
     return authenticated;
@@ -589,6 +602,7 @@ export default function StrategyPage() {
                   <th className="px-2 py-2.5 text-right font-semibold" title="可手動輸入；如果代碼有對應到投資頁的持股，按「同步持股」會自動覆蓋">均價</th>
                   <th className="px-2 py-2.5 text-right font-semibold" title="台股唯讀，自動抓永豐/證交所報價；虛擬貨幣常見幣別自動抓 Kraken 報價並換算成台幣；美股與其餘幣別沒有自動報價來源，需手動輸入">當前</th>
                   <th className="px-2 py-2.5 text-center font-semibold">到價提醒</th>
+                  <th className="px-2 py-2.5 text-right font-semibold" title="投資頁記錄裡最後一筆買進的價格與日期">最後買進</th>
                   <th className="px-2 py-2.5 text-left font-semibold">配息日</th>
                   <th className="px-2 py-2.5 text-right font-semibold">金額</th>
                   <th className="px-2 py-2.5 text-right font-semibold">折扣</th>
@@ -617,6 +631,7 @@ export default function StrategyPage() {
               <tbody>
                 {rows.map((row, i) => {
                   const calc = calcs[i];
+                  const lastBuy = lastBuys[`${row.assetType}:${row.stockCode.trim().toUpperCase()}`];
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-2 py-2 border-b border-slate-50">
@@ -659,6 +674,14 @@ export default function StrategyPage() {
                             target={{ assetType: row.assetType === "USSTOCK" ? "USSTOCK" : "STOCK", code: row.stockCode, name: row.stockName }} />
                         )}
                       </td>
+                      <td className="px-2 py-2 border-b border-slate-50 text-right whitespace-nowrap">
+                        {lastBuy ? (
+                          <>
+                            <div className="text-slate-700 font-semibold">{fmtPrice(lastBuy.price)}</div>
+                            <div className="text-[11px] text-slate-400">{lastBuy.date.slice(2).replaceAll("-", "/")}{!lastBuy.held && " 已出清"}</div>
+                          </>
+                        ) : <span className="text-slate-300">—</span>}
+                      </td>
                       {textCol(row, "dividendDate", "配息日", "w-20")}
                       {numCol(row, "dividendAmount", "金額", "w-20")}
                       {numCol(row, "discount", "1", "w-16")}
@@ -678,18 +701,24 @@ export default function StrategyPage() {
                       <td className="px-2 py-2 text-right text-slate-500 whitespace-nowrap">
                         {calc.totalAmount == null ? "—" : fmt(calc.totalAmount)}
                       </td>
-                      {BATCH_FIELDS.slice(0, visibleBatchCount).map((field) => (
-                        <td key={field} className="px-0.5 py-0.5 border-b border-slate-50">
+                      {BATCH_FIELDS.slice(0, visibleBatchCount).map((field) => {
+                        const target = parseFloat(row[field]);
+                        // 虛擬貨幣的加碼價與報價幣別不同，不比對
+                        const color = row.assetType !== "CRYPTO" && target > 0
+                          ? BATCH_COLOR[batchStatus(target, lastBuy, parseFloat(row.currentPrice) || null)] : null;
+                        return (
+                        <td key={field} title={color?.hint} className={`px-0.5 py-0.5 border-b border-slate-50 ${color?.cell ?? ""}`}>
                           <NumberInput
                             step="any"
                             value={row[field]}
                             placeholder="-"
                             onChange={(e) => handleChange(row.id, field, e.target.value)}
                             onBlur={() => handleBlur(row.id, field)}
-                            className={`${inputCls} w-20 text-right`}
+                            className={`${inputCls.replace("text-slate-700", color?.text ?? "text-slate-700")} w-20 text-right`}
                           />
                         </td>
-                      ))}
+                        );
+                      })}
                       <td className="px-2 py-2 border-b border-slate-50"></td>
                       <td className="px-2 py-2">
                         <button
@@ -709,6 +738,13 @@ export default function StrategyPage() {
         )}
       </div>
 
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-3">
+        加碼價顏色：
+        <span><span className="inline-block w-3 h-3 rounded-sm bg-emerald-100 border border-emerald-300 align-middle mr-1" />最後買進價已買到</span>
+        <span><span className="inline-block w-3 h-3 rounded-sm bg-red-100 border border-red-300 align-middle mr-1" />現價已跌到、還沒買到</span>
+        <span><span className="inline-block w-3 h-3 rounded-sm bg-white border border-slate-300 align-middle mr-1" />還沒跌到</span>
+        <span className="text-slate-400">虛擬貨幣不比對</span>
+      </p>
       <p className="text-xs text-slate-400 mt-3">
         總額 = 同代碼在「股票投資」／「美股投資」／「虛擬貨幣」頁目前仍持有部位的實際投入成本（FIFO，含手續費/稅/人工調帳，
         跟對應投資頁「持有狀況」同一套算法），曾經出清又重新買進的不會把先前已實現的損益混進來；

@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { fetchLiveStockAndCryptoPrices, strategyPriceLookupKey } from "@/lib/strategy-live-prices";
 import { notifyUser } from "@/lib/notify";
+import { fetchLastBuys } from "@/lib/batch-summary";
+import { BATCH_FIELDS, BATCH_LEGEND, formatBatchLines } from "@/lib/batch-status";
 import { checkPriceAlerts } from "@/lib/price-alert-check";
 
 // 「投資策略」頁加碼價通知：每 30 分鐘掃一次有填第N次加碼目標價的列，價格跌到目標價
@@ -68,7 +70,7 @@ async function tick() {
     const cryptoCodes = [...new Set(entries.filter((e) => e.assetType === "CRYPTO").map((e) => e.stockCode!.trim().toUpperCase()).filter(Boolean))];
     const priceMap = await fetchLiveStockAndCryptoPrices(stockCodes, cryptoCodes);
 
-    const alertsByUser = new Map<string, { email: string; items: string[]; marks: { id: string; data: Record<string, number> }[] }>();
+    const alertsByUser = new Map<string, { email: string; items: Map<string, { entry: (typeof entries)[number]; price: number; lines: string[] }>; marks: { id: string; data: Record<string, number> }[] }>();
 
     for (const e of entries) {
       const freshPrice = priceMap.get(strategyPriceLookupKey(e));
@@ -95,9 +97,11 @@ async function tick() {
         if (c.target == null) continue;
         if (currentPrice <= c.target && c.notified !== c.target) {
           const key = e.userId;
-          if (!alertsByUser.has(key)) alertsByUser.set(key, { email: e.user.email, items: [], marks: [] });
+          if (!alertsByUser.has(key)) alertsByUser.set(key, { email: e.user.email, items: new Map(), marks: [] });
           alertsByUser.get(key)!.marks.push({ id: e.id, data: { [c.field]: c.target } });
-          alertsByUser.get(key)!.items.push(
+          const items = alertsByUser.get(key)!.items;
+          if (!items.has(e.id)) items.set(e.id, { entry: e, price: currentPrice, lines: [] });
+          items.get(e.id)!.lines.push(
             `${e.stockName || e.stockCode}（${e.stockCode}）${c.label}加碼價 ${c.target} 已到價，目前價格 ${currentPrice.toFixed(2)}`
           );
         }
@@ -105,7 +109,14 @@ async function tick() {
     }
 
     for (const [userId, alert] of alertsByUser) {
-      const text = `以下投資策略項目已跌到設定的加碼價：\n\n${alert.items.join("\n")}\n\n請登入 MoneyFlow 查看「投資策略」頁詳細資訊。`;
+      // 附上最後買進與各批加碼狀態，看得出這批是不是已經買過；虛擬貨幣幣別不同不附
+      const lastBuys = await fetchLastBuys(userId);
+      const blocks = [...alert.items.values()].map(({ entry: e, price, lines }) =>
+        e.assetType === "CRYPTO"
+          ? lines.join("\n")
+          : `${lines.join("\n")}\n${formatBatchLines(BATCH_FIELDS.map((f) => e[f]), lastBuys.get(`${e.assetType}:${e.stockCode!.trim().toUpperCase()}`), price)}`
+      );
+      const text = `以下投資策略項目已跌到設定的加碼價：\n${BATCH_LEGEND}\n\n${blocks.join("\n\n")}\n\n請登入 MoneyFlow 查看「投資策略」頁詳細資訊。`;
       // 沒送達就不記錄，下一輪會再試
       if (!(await notifyUser({ id: userId, email: alert.email }, "投資策略加碼價通知", text))) continue;
       for (const m of alert.marks) {

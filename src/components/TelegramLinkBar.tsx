@@ -16,7 +16,7 @@ export default function TelegramLinkBar() {
 
   if (!status) return null;
 
-  const call = async (action: "start" | "confirm" | "test") => {
+  const call = async (action: "start" | "confirm" | "test" | "summary") => {
     setBusy(true);
     setMessage("");
     const res = await authFetch("/api/telegram-link", {
@@ -29,6 +29,7 @@ export default function TelegramLinkBar() {
     if (!res?.ok) return setMessage(data?.error || "操作失敗，請再試一次");
     if (action === "start") setPending(data);
     if (action === "confirm") { setPending(null); setStatus({ configured: true, linked: true }); setMessage("連結成功，請看 Telegram"); }
+    if (action === "summary") setMessage("已傳送加碼總覽");
     if (action === "test") setMessage("已傳送測試通知");
   };
   const unlink = async () => {
@@ -45,6 +46,7 @@ export default function TelegramLinkBar() {
       ) : status.linked ? (
         <>
           <span className="text-emerald-600 font-semibold">Telegram 已連結</span>
+          <button type="button" disabled={busy} onClick={() => call("summary")} className={link}>傳送加碼總覽</button>
           <button type="button" disabled={busy} onClick={() => call("test")} className={link}>傳送測試</button>
           <button type="button" onClick={unlink} className="text-slate-400 hover:underline">取消連結</button>
         </>
