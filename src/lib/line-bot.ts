@@ -42,14 +42,16 @@ export async function handleLineEvent(event: LineEvent): Promise<void> {
 
   if (event.type === "follow") return reply(`歡迎使用 MoneyFlow！\n\n請到網站「投資策略」頁按「連結 LINE」，把代碼傳到這裡完成連結。\n\n${HELP}`);
   if (event.type === "join") return reply("大家好，我是 MoneyFlow。請到網站「投資策略」頁按「連結 LINE 群組」，把代碼傳到這個群組完成連結。");
-  if (event.type !== "message" || event.message?.type !== "text" || !source.userId) return;
+  if (event.type !== "message" || event.message?.type !== "text") return;
   if (source.type === "room") return; // 多人聊天室不支援，只支援群組與私人對話
 
   const body = (event.message.text ?? "").trim();
-  if (/^[A-Z2-9]{10}$/i.test(body)) {
+  // 群組連結只需要群組編號；電腦版 LINE 在群組發言時可能不帶發言者編號，不能因此擋掉代碼
+  if (/^[A-Z2-9]{10}$/i.test(body) && (isGroup ? source.groupId : source.userId)) {
     const linked = await linkByCode(event, body.toUpperCase(), isGroup);
     if (linked) return reply(linked);
   }
+  if (!source.userId) return;
 
   if (/^(選單|清單|菜單|menu)$/i.test(body)) {
     const items = await prisma.telegramMenuItem.findMany({ where: { enabled: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
