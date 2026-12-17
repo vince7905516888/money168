@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import FundForexCheck from "@/components/FundForexCheck";
 import { getTodayTW } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
@@ -397,6 +398,9 @@ export default function FundPage() {
           + 新增記錄
         </button>
       </div>
+
+      <FundForexCheck refreshKey={investments} editType="FUND"
+        onEdit={(id) => { const inv = investments.find((i) => i.id === id); if (inv) openEdit(inv); }} />
 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-4 mb-8">

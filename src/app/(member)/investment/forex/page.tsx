@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { authFetch } from "@/lib/api-fetch";
+import FundForexCheck from "@/components/FundForexCheck";
 import { getTodayTW } from "@/lib/date";
 import Combobox from "@/components/ui/Combobox";
 import Pagination from "@/components/ui/Pagination";
@@ -56,6 +57,10 @@ const TRANSFER_TYPES: FlowType[] = ["TO_TIME", "FROM_TIME"];
 // Chrome 只會吃進第一個字；這裡把全形數字／小數點轉半形，並濾掉數字與小數點以外的字元
 const cleanNum = (v: string) =>
   v.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+
+// 可直接在編輯表單改外幣金額的記錄：沒有台幣金額（提款、調帳、利息等）、也不是活存⇄定存轉帳，
+// 改金額只影響外幣餘額；買入／換回台幣牽涉成本與匯率，仍需刪除後重新新增
+const canEditQuantity = (inv: Investment) => !inv.transferGroupId && !inv.amount && !!inv.quantity;
 
 const flowMeta = (name?: string) => FLOW_OPTIONS.find((f) => f.label === name) ?? FLOW_OPTIONS[0];
 
@@ -135,7 +140,7 @@ export default function ForexPage() {
   const [addSaving, setAddSaving] = useState(false);
 
   const [editing, setEditing] = useState<Investment | null>(null);
-  const [editForm, setEditForm] = useState({ date: "", bankName: "", currency: "", note: "", incomeSource: "", forexAccount: "DEMAND", compound: false, depositGroupId: "" });
+  const [editForm, setEditForm] = useState({ date: "", bankName: "", currency: "", quantity: "", note: "", incomeSource: "", forexAccount: "DEMAND", compound: false, depositGroupId: "" });
   const [showDeposits, setShowDeposits] = useState(false);
   const [togglingDeposit, setTogglingDeposit] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -494,6 +499,7 @@ export default function ForexPage() {
       date: inv.date ? inv.date.split("T")[0] : "",
       bankName: inv.bankName ?? "",
       currency: inv.currency ?? "",
+      quantity: inv.quantity ? String(Math.abs(inv.quantity)) : "",
       note: inv.note ?? "",
       // 利息來源預設帶出目前判斷結果（含依備註推斷的舊資料），存檔後就會固定下來
       incomeSource: flowMeta(inv.name).key === "INTEREST" ? (() => { const s = interestSource(inv); return s === "UNKNOWN" ? "" : s; })() : "",
@@ -506,6 +512,12 @@ export default function ForexPage() {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const newQuantity = parseFloat(editForm.quantity);
+    if (canEditQuantity(editing) && !(newQuantity > 0)) {
+      alert("請輸入大於 0 的外幣金額");
+      return;
+    }
+    const quantityChanged = canEditQuantity(editing) && newQuantity !== Math.abs(editing.quantity ?? 0);
     setSaving(true);
     const res = await authFetch(`/api/investments/${editing.id}`, {
       method: "PUT",
@@ -515,6 +527,8 @@ export default function ForexPage() {
         bankName: editForm.bankName,
         currency: editForm.currency,
         note: editForm.note,
+        // 正負號沿用原記錄（轉出為負、轉入為正）
+        ...(quantityChanged ? { quantity: (editing.quantity ?? 0) < 0 ? -newQuantity : newQuantity } : {}),
         ...(flowMeta(editing.name).key === "INTEREST"
           ? {
               incomeSource: editForm.incomeSource,
@@ -582,6 +596,9 @@ export default function ForexPage() {
           + 新增記錄
         </button>
       </div>
+
+      <FundForexCheck refreshKey={investments} editType="FOREX"
+        onEdit={(id) => { const inv = investments.find((i) => i.id === id); if (inv) openEdit(inv); }} />
 
       {/* 各銀行外幣餘額（原幣別，不換算台幣） */}
       {bankCurrencyBalances.length > 0 && (
@@ -1338,6 +1355,14 @@ export default function ForexPage() {
                   )}
                 </select>
               </div>
+              {canEditQuantity(editing) && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">外幣金額</label>
+                  <input type="text" inputMode="decimal" autoComplete="off" value={editForm.quantity}
+                    onChange={(e) => setEditForm({ ...editForm, quantity: cleanNum(e.target.value) })}
+                    className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
+                </div>
+              )}
               {flowMeta(editing.name).key === "INTEREST" && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -1395,7 +1420,7 @@ export default function ForexPage() {
                 <input value={editForm.note} onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}
                   placeholder="備註..." className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm focus:border-indigo-400 transition-colors" />
               </div>
-              <p className="text-[11px] text-slate-400">交易類型、金額、匯率如需調整，請刪除後重新新增以確保試算正確</p>
+              <p className="text-[11px] text-slate-400">{canEditQuantity(editing) ? "交易類型如需調整，請刪除後重新新增" : "交易類型、金額、匯率如需調整，請刪除後重新新增以確保試算正確"}</p>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setEditing(null)}
                   className="flex-1 py-2.5 rounded-lg text-sm font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
