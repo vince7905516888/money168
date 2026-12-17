@@ -130,6 +130,20 @@ export async function handleTelegramMessage(msg: TgMessage): Promise<void> {
     if (linked) return void (await reply(linked));
   }
 
+  // 選單只有後台設定的公開連結，沒連結帳號的人也能用
+  const isMenu = command ? !body && /^(menu|start|help)$/i.test(command[1]) : /^(選單|清單|菜單)$/.test(body);
+  if (isMenu) {
+    const items = await prisma.telegramMenuItem.findMany({ where: { enabled: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
+    const hint = "輸入股票名稱或代碼可以查個股，例如：群創、3481";
+    await replyTelegram(
+      chatId,
+      items.length > 0 ? `常用連結\n${hint}` : `目前還沒有設定連結\n${hint}`,
+      msg.message_id,
+      items.map((i) => ({ text: i.label, url: i.url }))
+    );
+    return;
+  }
+
   // 群組裡沒有明確下 /q 指令時，對不到就保持安靜，不打擾一般聊天
   const explicit = !isGroup || command?.[1].toLowerCase() === "q";
   const link = await prisma.telegramLink.findFirst({ where: { chatId: String(msg.from.id) }, orderBy: { updatedAt: "desc" } });

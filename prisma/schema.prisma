@@ -430,6 +430,16 @@ model TelegramSetting {
   updatedAt   DateTime @updatedAt
 }
 
+// 機器人「選單」列出的連結，後台「Telegram 設定」手動維護
+model TelegramMenuItem {
+  id        String   @id @default(cuid())
+  label     String
+  url       String
+  enabled   Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
 // 會員與 Telegram 聊天室的連結，code 是連結時的一次性代碼，完成後清空
 model TelegramLink {
   id        String   @id @default(cuid())

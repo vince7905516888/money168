@@ -61,6 +61,13 @@ export async function registerTelegramWebhook(force = false): Promise<void> {
   const domain = process.env.RAILWAY_PUBLIC_DOMAIN;
   const setting = domain ? await prisma.telegramSetting.findFirst() : null;
   if (!setting) return;
+  // Telegram 輸入框旁的指令清單
+  await callTelegram(setting.botToken, "setMyCommands", {
+    commands: [
+      { command: "menu", description: "常用連結選單" },
+      { command: "q", description: "查個股，例如 /q 群創" },
+    ],
+  });
   const url = `https://${domain}/api/telegram/webhook`;
   if (!force) {
     const info = await callTelegram<{ url: string }>(setting.botToken, "getWebhookInfo");
@@ -75,13 +82,14 @@ export async function registerTelegramWebhook(force = false): Promise<void> {
   if (!res.ok) console.error("[telegram] 設定訊息推送失敗:", res.description);
 }
 
-export async function replyTelegram(chatId: string, text: string, messageId: number): Promise<number | null> {
+export async function replyTelegram(chatId: string, text: string, messageId: number, buttons: { text: string; url: string }[] = []): Promise<number | null> {
   const setting = await prisma.telegramSetting.findFirst();
   if (!setting) return null;
   const res = await callTelegram<{ message_id: number }>(setting.botToken, "sendMessage", {
     chat_id: chatId,
     text: text.slice(0, 4000),
     reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
+    ...(buttons.length > 0 ? { reply_markup: { inline_keyboard: buttons.map((b) => [b]) } } : {}),
   });
   if (!res.ok) console.error("[telegram] 回覆失敗:", res.description);
   return res.result?.message_id ?? null;

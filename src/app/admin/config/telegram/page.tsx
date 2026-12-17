@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import TelegramMenuEditor from "@/components/admin/TelegramMenuEditor";
 import { useAdminTheme, ADMIN_THEMES } from "@/components/layout/AdminThemeContext";
 
 export default function TelegramSettingsPage() {
@@ -76,6 +77,8 @@ export default function TelegramSettingsPage() {
           {result && <p className={`text-xs ${result.ok ? "text-emerald-400" : "text-red-400"}`}>{result.message}</p>}
         </form>
       </div>
+
+      <TelegramMenuEditor />
     </div>
   );
 }
