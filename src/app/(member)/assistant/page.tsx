@@ -14,6 +14,8 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   image?: ChatImage;
+  model?: string | null; // 哪個模型回答的（舊訊息沒有記錄）
+  notice?: string; // 例如 GPT 暫時無法使用、改由 Gemini 回答
 }
 
 interface Conversation {
@@ -22,7 +24,15 @@ interface Conversation {
   updatedAt: string;
 }
 
+// gpt-6.3-astra → GPT 6.3、gemini-3.6-flash → Gemini 3.6
+function modelLabel(model: string): string {
+  const m = model.match(/^(gpt|gemini)-([\d.]+)/i);
+  if (!m) return model;
+  return `${m[1].toLowerCase() === "gpt" ? "GPT" : "Gemini"} ${m[2]}`;
+}
+
 const SUGGESTIONS = [
+  "台股大盤未來一個月走勢預測",
   "幫我分析我目前的資產配置",
   "我這個月花費正常嗎？",
   "我的負債會不會太高？",
@@ -85,12 +95,14 @@ interface RawMessage {
   content: string;
   imageMimeType?: string | null;
   imageData?: string | null;
+  model?: string | null;
 }
 
 function mapRawMessages(raw: RawMessage[]): Message[] {
   return raw.map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
     content: m.content,
+    model: m.model,
     image:
       m.imageMimeType && m.imageData
         ? { mimeType: m.imageMimeType, data: m.imageData, dataUrl: `data:${m.imageMimeType};base64,${m.imageData}` }
@@ -270,7 +282,7 @@ export default function AssistantPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "回應失敗");
-      setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: data.reply, model: data.model, notice: data.notice }]);
       loadConversations().catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : "回應失敗");
@@ -386,9 +398,17 @@ export default function AssistantPage() {
                       />
                     )}
                     {m.role === "assistant" ? (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                        {m.content}
-                      </ReactMarkdown>
+                      <>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                          {m.content}
+                        </ReactMarkdown>
+                        {m.model && (
+                          <div className="mt-2 pt-1.5 border-t border-slate-200 text-[11px] text-slate-400">
+                            由 {modelLabel(m.model)} 回答
+                            {m.notice && <span className="text-amber-600">（{m.notice}）</span>}
+                          </div>
+                        )}
+                      </>
                     ) : (
                       m.content
                     )}
@@ -398,7 +418,7 @@ export default function AssistantPage() {
             )}
             {loading && (
               <div className="flex justify-start">
-                <div className="bg-slate-100 text-slate-400 rounded-2xl px-4 py-2.5 text-sm">思考中...</div>
+                <div className="bg-slate-100 text-slate-400 rounded-2xl px-4 py-2.5 text-sm">思考中...（股市預測會上網查資料，需要多等一下）</div>
               </div>
             )}
             <div ref={bottomRef} />

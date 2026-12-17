@@ -703,6 +703,7 @@ model AssistantMessage {
   content        String
   imageMimeType  String?
   imageData      String? // base64，使用者上傳的圖片，回來看對話記錄時可以重新顯示
+  model          String? // 助理回覆是哪個模型產生的（股市預測用 GPT，其他用 Gemini）；舊資料為空
   createdAt      DateTime              @default(now())
 
   @@index([conversationId])
