@@ -96,6 +96,11 @@ export async function getLineGroupName(c: Credentials, groupId: string): Promise
   return res.data?.groupName ?? null;
 }
 
+export async function getLineGroupMemberCount(c: Credentials, groupId: string): Promise<number | null> {
+  const res = await callLine<{ count: number }>(c, "GET", `/v2/bot/group/${encodeURIComponent(groupId)}/members/count`);
+  return res.data?.count ?? null;
+}
+
 // LINE 不支援粗體等格式，傳送前把 markdown 符號整理掉
 export function toLineText(markdown: string): string {
   return markdown

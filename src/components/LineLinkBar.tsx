@@ -55,7 +55,7 @@ export default function LineLinkBar({ userId }: { userId?: string }) {
     setStatus(target === "group" ? { ...status, group: null } : { ...status, linked: false });
     setMessage("");
   };
-  const setMode = async (key: "highlightsPrivate" | "highlightsGroup", mode: Mode) => {
+  const setMode = async (key: "highlightsPrivate", mode: Mode) => {
     setStatus({ ...status, [key]: mode });
     const res = await authFetch(withUser("/api/line-link", userId), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: mode }) }).catch(() => null);
     if (!res?.ok) { setStatus(status); setMessage("操作失敗，請再試一次"); }
@@ -71,7 +71,7 @@ export default function LineLinkBar({ userId }: { userId?: string }) {
       <button type="button" onClick={() => copy(text)} className={`${link} ml-2`}>複製</button>
     </>
   );
-  const modeSelect = (key: "highlightsPrivate" | "highlightsGroup", label: string) => (
+  const modeSelect = (key: "highlightsPrivate", label: string) => (
     <label className="flex items-center gap-1.5">
       {label}
       <select value={status[key]} onChange={(e) => setMode(key, e.target.value as Mode)} className="border border-slate-200 rounded-lg bg-white px-2 py-0.5 text-xs text-slate-700">
@@ -120,13 +120,13 @@ export default function LineLinkBar({ userId }: { userId?: string }) {
           <button type="button" disabled={busy} onClick={() => call("groupStart")} className={link}>連結 LINE 群組</button>
         )}
       </div>
-      {(status.linked || status.group) && (
+      {status.linked && (
         <div className={row}>
           <span>LINE 推送股市要點：</span>
-          {status.linked && modeSelect("highlightsPrivate", "私人對話")}
-          {status.group && modeSelect("highlightsGroup", `群組「${status.group}」`)}
+          {modeSelect("highlightsPrivate", "私人對話")}
         </div>
       )}
+      {status.group && <p>群組要推送哪些股市要點，請到「LINE 設定」的群組清單設定；這裡的群組連結用來在群組裡查個股</p>}
       {(status.linked || status.group) && <p>LINE 推送依收到人數計費，推到群組時每位成員各算一則；在 LINE 查個股、看選單不計費</p>}
       {message && <p className="text-slate-700" role="status">{message}</p>}
     </div>

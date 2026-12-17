@@ -3,6 +3,7 @@ import { buildBatchSummary } from "@/lib/batch-summary";
 import { buildStockReply } from "@/lib/telegram-bot";
 import { createTrend, readTrend } from "@/lib/stock-trend";
 import { getLineGroupName, lineSetting, replyLine } from "@/lib/line";
+import { leaveLineGroup, noteLineGroup } from "@/lib/line-groups";
 
 // 處理 LINE 傳來的事件：連結代碼、選單、查個股。全部用回覆，不計入每月則數。
 // 身分判斷：群組裡的訊息會帶發言者的 LINE 使用者編號，對到私人對話連結過的會員，
@@ -25,7 +26,7 @@ async function linkByCode(event: LineEvent, code: string, isGroup: boolean): Pro
     const groupId = event.source!.groupId!;
     const groupName = setting ? await getLineGroupName(setting, groupId) : null;
     await prisma.lineLink.update({ where: { id: link.id }, data: { groupId, groupName, groupCode: null } });
-    return "MoneyFlow 已連結這個群組，之後股市要點會依網站上的設定傳到這裡。";
+    return "MoneyFlow 已連結這個群組，可以在群組裡用「查 股票名稱」查個股。";
   }
   // 同一個 LINE 帳號只能連一位會員，避免查個股時對錯人
   await prisma.lineLink.updateMany({ where: { lineUserId: event.source!.userId, NOT: { id: link.id } }, data: { lineUserId: null } });
@@ -34,14 +35,18 @@ async function linkByCode(event: LineEvent, code: string, isGroup: boolean): Pro
 }
 
 export async function handleLineEvent(event: LineEvent): Promise<void> {
-  const token = event.replyToken;
   const source = event.source;
+  if (source?.type === "group" && source.groupId) {
+    if (event.type === "leave") return leaveLineGroup(source.groupId);
+    await noteLineGroup(source.groupId).catch((e) => console.error("[line] 記錄群組失敗:", e));
+  }
+  const token = event.replyToken;
   if (!token || !source) return;
   const reply = (text: string) => replyLine(token, text);
   const isGroup = source.type === "group";
 
   if (event.type === "follow") return reply(`歡迎使用 MoneyFlow！\n\n請管理員在後台「個股到價提醒」幫你產生連結代碼，再把代碼傳到這裡。\n\n${HELP}`);
-  if (event.type === "join") return reply("大家好，我是 MoneyFlow。請管理員在後台「個股到價提醒」產生群組連結代碼，再把代碼傳到這個群組。");
+  if (event.type === "join") return reply("大家好，我是 MoneyFlow。管理員可以在後台「LINE 設定」設定這個群組要收到哪些股市要點。");
   if (event.type !== "message" || event.message?.type !== "text") return;
   if (source.type === "room") return; // 多人聊天室不支援，只支援群組與私人對話
 

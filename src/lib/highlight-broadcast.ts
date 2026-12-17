@@ -3,6 +3,7 @@ import { getVisiblePageKeys } from "@/lib/permissions";
 import { sendTelegram } from "@/lib/telegram";
 import { pushLine } from "@/lib/line";
 import { toLineBrief } from "@/lib/line-brief";
+import { syncLinkedGroups } from "@/lib/line-groups";
 
 // 影片重點是 markdown 寫法，轉成 Telegram HTML：**粗體** 照樣粗體，其他符號整理掉
 export function toTelegramHtml(markdown: string): string {
@@ -29,23 +30,25 @@ const canSeeHighlights = async (user: { id: string; role: string; isActive: bool
 async function broadcastLine(markdown: string, digest: boolean): Promise<void> {
   const wanted = digest ? ["DIGEST", "ALL"] : ["ALL"];
   const links = await prisma.lineLink.findMany({
-    where: { OR: [{ lineUserId: { not: null }, highlightsPrivate: { in: wanted } }, { groupId: { not: null }, highlightsGroup: { in: wanted } }] },
+    where: { lineUserId: { not: null }, highlightsPrivate: { in: wanted } },
     include: { user: { select: { id: true, role: true, isActive: true } } },
   });
   const brief = toLineBrief(markdown);
   const sent = new Set<string>(); // 同一個群組或同一個 LINE 帳號只推一次
   for (const link of links) {
     if (!(await canSeeHighlights(link.user))) continue;
-    const targets = [
-      ...(link.lineUserId && wanted.includes(link.highlightsPrivate) ? [link.lineUserId] : []),
-      ...(link.groupId && wanted.includes(link.highlightsGroup) ? [link.groupId] : []),
-    ];
-    for (const to of targets) {
-      if (sent.has(to)) continue;
-      sent.add(to);
-      const res = await pushLine(to, brief);
-      if (!res.ok) console.error("[highlight] LINE 推送失敗:", res.error);
-    }
+    const to = link.lineUserId!;
+    if (sent.has(to)) continue;
+    sent.add(to);
+    const res = await pushLine(to, brief);
+    if (!res.ok) console.error("[highlight] LINE 推送失敗:", res.error);
+  }
+  // 群組：依後台「LINE 設定」每個群組的設定推送
+  await syncLinkedGroups();
+  const groups = await prisma.lineGroup.findMany({ where: { active: true, mode: { in: wanted } } });
+  for (const g of groups) {
+    const res = await pushLine(g.groupId, brief);
+    if (!res.ok) console.error(`[highlight] LINE 群組「${g.name}」推送失敗:`, res.error);
   }
 }
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getLineBotInfo, getLineQuota, getLineWebhookStatus, lineSetting, registerLineWebhook } from "@/lib/line";
+import { getLineBotInfo, getLineQuota, getLineWebhookStatus, LINE_MODES, lineSetting, registerLineWebhook, type LineMode } from "@/lib/line";
+import { listLineGroups } from "@/lib/line-groups";
 
 async function requireSuperAdmin() {
   const session = await auth();
@@ -14,10 +15,11 @@ export async function GET() {
   if (!(await requireSuperAdmin())) return NextResponse.json({ error: "無權限" }, { status: 403 });
   const setting = await lineSetting();
   if (!setting) return NextResponse.json({ configured: false });
-  const [webhook, quota, links] = await Promise.all([
+  const [webhook, quota, links, groups] = await Promise.all([
     getLineWebhookStatus(setting),
     getLineQuota(setting),
-    prisma.lineLink.findMany({ select: { lineUserId: true, groupId: true, highlightsPrivate: true, highlightsGroup: true } }),
+    prisma.lineLink.findMany({ select: { lineUserId: true, highlightsPrivate: true } }),
+    listLineGroups(),
   ]);
   return NextResponse.json({
     configured: true,
@@ -28,8 +30,28 @@ export async function GET() {
     webhookEndpoint: webhook?.endpoint ?? null,
     quota,
     linkedUsers: links.filter((l) => l.lineUserId).length,
-    linkedGroups: new Set(links.filter((l) => l.groupId).map((l) => l.groupId)).size,
+    privateUsers: links.filter((l) => l.lineUserId && l.highlightsPrivate !== "OFF").map((l) => l.highlightsPrivate),
+    groups: groups.map((g) => ({ groupId: g.groupId, name: g.name, memberCount: g.memberCount, mode: g.mode, active: g.active })),
   });
+}
+
+// 設定某個群組推送哪些股市要點
+export async function PATCH(req: NextRequest) {
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "無權限" }, { status: 403 });
+  const body = await req.json().catch(() => ({}));
+  if (!LINE_MODES.includes(body.mode as LineMode)) return NextResponse.json({ error: "不支援的設定" }, { status: 400 });
+  const { count } = await prisma.lineGroup.updateMany({ where: { groupId: String(body.groupId ?? "") }, data: { mode: body.mode } });
+  if (count === 0) return NextResponse.json({ error: "找不到這個群組" }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}
+
+// 移除已經不在的群組記錄
+export async function DELETE(req: NextRequest) {
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "無權限" }, { status: 403 });
+  const groupId = req.nextUrl.searchParams.get("groupId") ?? "";
+  const { count } = await prisma.lineGroup.deleteMany({ where: { groupId, active: false } });
+  if (count === 0) return NextResponse.json({ error: "只能移除機器人已經離開的群組" }, { status: 400 });
+  return NextResponse.json({ ok: true });
 }
 
 export async function PUT(req: NextRequest) {
@@ -49,7 +71,7 @@ export async function PUT(req: NextRequest) {
   if (existing) {
     await prisma.lineSetting.update({ where: { id: existing.id }, data });
     // 換成另一個官方帳號時，原本的連結不能沿用，會員要重新連結
-    if (existing.channelId !== channelId) await prisma.lineLink.deleteMany();
+    if (existing.channelId !== channelId) await Promise.all([prisma.lineLink.deleteMany(), prisma.lineGroup.deleteMany()]);
   } else {
     await prisma.lineSetting.create({ data });
   }
