@@ -399,15 +399,19 @@ export default function AssistantPage() {
                     )}
                     {m.role === "assistant" ? (
                       <>
+                        {m.model && (
+                          <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                              m.model.startsWith("gpt") ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                            }`}>
+                              {modelLabel(m.model)} 回答
+                            </span>
+                            {m.notice && <span className="text-[11px] text-amber-600">{m.notice}</span>}
+                          </div>
+                        )}
                         <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                           {m.content}
                         </ReactMarkdown>
-                        {m.model && (
-                          <div className="mt-2 pt-1.5 border-t border-slate-200 text-[11px] text-slate-400">
-                            由 {modelLabel(m.model)} 回答
-                            {m.notice && <span className="text-amber-600">（{m.notice}）</span>}
-                          </div>
-                        )}
                       </>
                     ) : (
                       m.content
