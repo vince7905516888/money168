@@ -50,6 +50,24 @@ function progressLines(targets: (number | null)[], lastBuy: LastBuy | undefined,
   return lines;
 }
 
+// 投資策略頁「未來可到價格」三格（依序是短、中、長期）：照使用者填的原文顯示，再算離現價多遠。
+// 內容是自由輸入的文字（35、2250-2600、101 ～ 105），取第一、二個數字當區間
+export function targetLines(targets: (string | null)[], price: number | null): string[] {
+  const lines = ["短期", "中期", "長期"].flatMap((label, i) => {
+    const text = targets[i]?.trim();
+    if (!text) return [];
+    const [low, second] = (text.replace(/,/g, "").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+    const high = second > low ? second : low;
+    let note = "";
+    if (price && low) {
+      if (price < low) note = `，還差 ${((low / price - 1) * 100).toFixed(1)}%`;
+      else note = high > low && price <= high ? "，已在區間內" : price === low ? "，已達到" : "，已超過";
+    }
+    return [`${label} ${text}${note}`];
+  });
+  return lines.length > 0 ? ["", "未來目標價", ...lines] : ["", "未來目標價：投資策略還沒填"];
+}
+
 // 找不到這檔股票回傳 null；找得到但會員沒有任何資料時 text 是空字串
 export async function buildStockReply(userId: string, query: string, isGroup: boolean): Promise<{ text: string; stock: TrendStock } | null> {
   const q = normalize(query);
@@ -88,7 +106,7 @@ export async function buildStockReply(userId: string, query: string, isGroup: bo
   for (const e of mine) {
     const targets = BATCH_FIELDS.map((f) => e[f]);
     const [last, marks] = formatBatchLines(targets, lastBuy, price, { showQuantity: !isGroup }).split("\n");
-    lines.push(last, ...(e.plan ? [`策略方案：${e.plan}`] : []), ...progressLines(targets, lastBuy, price), ...(marks ? [marks] : []));
+    lines.push(last, ...(e.plan ? [`策略方案：${e.plan}`] : []), ...progressLines(targets, lastBuy, price), ...(marks ? [marks] : []), ...targetLines([e.futureLow, e.futureMid, e.futureHigh], price));
   }
   return { text: lines.join("\n"), stock };
 }
@@ -121,14 +139,19 @@ export async function handleTelegramMessage(msg: TgMessage): Promise<void> {
   }
   if (isGroup && link.groupChatId !== chatId) return;
 
-  const query = body.replace(/^查(詢)?\s*/, "").replace(/[?？!！。.\s]+$/, "");
+  // 「群創 預測」才會請 GPT 分析；平常只讀投資策略的資料，不耗 token
+  const cleaned = body.replace(/^查(詢)?\s*/, "").replace(/[?？!！。.\s]+$/, "");
+  const query = cleaned.replace(/\s*預測$/, "");
+  const wantsForecast = query !== cleaned;
   if (!query || query.length > 20) {
-    if (explicit) await reply("直接輸入股票名稱或代碼就能查，例如：群創、3481、NVDA");
+    if (explicit) await reply("直接輸入股票名稱或代碼就能查，例如：群創、3481、NVDA。想請 GPT 預估走勢可輸入「群創 預測」（會消耗 token）");
     return;
   }
   const answer = await buildStockReply(link.userId, query, isGroup);
-  if (answer?.text) {
-    // 今天算過的趨勢直接附上；還沒算過就先回覆現有內容，GPT 算好再補進同一則訊息
+  if (answer?.text && !wantsForecast) {
+    await reply(answer.text);
+  } else if (answer?.text) {
+    // 這個交易日算過的直接附上；還沒算過就先回覆現有內容，GPT 算好再補進同一則訊息
     const ready = await readTrend(answer.stock).catch(() => null);
     const sentId = await reply(`${answer.text}\n\n${ready ?? "未來趨勢分析中，約需 10～20 秒…"}`);
     if (ready || sentId == null) return;

@@ -608,7 +608,7 @@ export default function StrategyPage() {
                   <th className="px-2 py-2.5 text-right font-semibold">折扣</th>
                   <th className="px-2 py-2.5 text-right font-semibold">盈虧</th>
                   <th className="px-2 py-2.5 text-right font-semibold">報酬率</th>
-                  <th className="px-2 py-2.5 text-center font-semibold" colSpan={3}>未來可到價格</th>
+                  <th className="px-2 py-2.5 text-center font-semibold" colSpan={3} title="依序為短期、中期、長期目標價，Telegram 查個股時會顯示這三格">未來可到價格（短／中／長期）</th>
                   <th className="px-2 py-2.5 text-right font-semibold">總額</th>
                   {BATCH_LABELS.slice(0, visibleBatchCount).map((label) => (
                     <th key={label} className="px-2 py-2.5 text-right font-semibold whitespace-nowrap">{label}</th>
@@ -695,9 +695,9 @@ export default function StrategyPage() {
                       }`}>
                         {calc.returnRate == null ? "—" : `${(calc.returnRate * 100).toFixed(2)}%`}
                       </td>
-                      {textCol(row, "futureLow", "低", "w-24")}
-                      {textCol(row, "futureMid", "中", "w-24")}
-                      {textCol(row, "futureHigh", "高", "w-24")}
+                      {textCol(row, "futureLow", "短期", "w-24")}
+                      {textCol(row, "futureMid", "中期", "w-24")}
+                      {textCol(row, "futureHigh", "長期", "w-24")}
                       <td className="px-2 py-2 text-right text-slate-500 whitespace-nowrap">
                         {calc.totalAmount == null ? "—" : fmt(calc.totalAmount)}
                       </td>

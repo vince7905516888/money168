@@ -128,7 +128,7 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
           </div>
         </>
       )}
-      {status.linked && <p>在 Telegram 直接輸入股票名稱或代碼，可以查最後買進價與加碼進度；在已連結的群組裡查，群組的人也看得到</p>}
+      {status.linked && <p>在 Telegram 直接輸入股票名稱或代碼，可以查最後買進價、加碼進度與未來目標價；在已連結的群組裡查，群組的人也看得到</p>}
       {message && <p className="text-slate-700" role="status">{message}</p>}
     </div>
   );
