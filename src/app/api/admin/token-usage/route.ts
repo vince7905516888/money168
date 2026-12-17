@@ -43,7 +43,20 @@ export async function GET() {
     };
   });
 
+  // 依功能彙總（智能助理、收據辨識、影片摘要），看得出用量主要花在哪裡
+  const byFeature = await prisma.tokenUsageLog.groupBy({
+    by: ["feature", "model"],
+    _sum: { totalTokens: true },
+    _count: { _all: true },
+  });
+  const features = byFeature.map((f) => ({
+    feature: f.feature,
+    provider: providerOf(f.model),
+    requestCount: f._count._all,
+    totalTokens: f._sum.totalTokens ?? 0,
+  }));
+
   const grandTotal = rows.reduce((s, r) => s + r.totalTokens, 0);
 
-  return NextResponse.json({ rows, grandTotal });
+  return NextResponse.json({ rows, features, grandTotal });
 }

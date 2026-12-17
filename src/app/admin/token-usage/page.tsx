@@ -17,6 +17,15 @@ interface UsageRow {
   lastUsedAt: string | null;
 }
 
+interface FeatureRow {
+  feature: string;
+  provider: string;
+  requestCount: number;
+  totalTokens: number;
+}
+
+const FEATURE_LABEL: Record<string, string> = { assistant: "智能助理", receipt: "收據辨識", "video-summary": "影片摘要" };
+
 interface MemberRow extends Omit<UsageRow, "model" | "provider"> {
   models: string[];
 }
@@ -51,6 +60,7 @@ export default function TokenUsagePage() {
   const { themeKey } = useAdminTheme();
   const skin = ADMIN_THEMES[themeKey];
   const [rows, setRows] = useState<UsageRow[]>([]);
+  const [features, setFeatures] = useState<FeatureRow[]>([]);
   const [provider, setProvider] = useState(""); // 空＝全部
   const [loading, setLoading] = useState(true);
 
@@ -59,6 +69,7 @@ export default function TokenUsagePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setRows(Array.isArray(data?.rows) ? data.rows : []);
+        setFeatures(Array.isArray(data?.features) ? data.features : []);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -66,6 +77,18 @@ export default function TokenUsagePage() {
   const fmt = (n: number) => n.toLocaleString("zh-TW");
 
   const filtered = useMemo(() => (provider ? rows.filter((r) => r.provider === provider) : rows), [rows, provider]);
+  const featureList = useMemo(() => {
+    const map = new Map<string, { feature: string; requestCount: number; totalTokens: number }>();
+    for (const f of features) {
+      if (provider && f.provider !== provider) continue;
+      const m = map.get(f.feature) ?? { feature: f.feature, requestCount: 0, totalTokens: 0 };
+      m.requestCount += f.requestCount;
+      m.totalTokens += f.totalTokens;
+      map.set(f.feature, m);
+    }
+    return [...map.values()].sort((a, b) => b.totalTokens - a.totalTokens);
+  }, [features, provider]);
+  const featureTotal = featureList.reduce((s, f) => s + f.totalTokens, 0);
   const members = useMemo(() => mergeByMember(filtered), [filtered]);
 
   return (
@@ -107,6 +130,23 @@ export default function TokenUsagePage() {
           <div className="text-2xl font-bold text-slate-50">{members.length} <span className="text-sm font-normal text-slate-400">人</span></div>
         </div>
       </div>
+
+      {featureList.length > 0 && (
+        <div className="bg-slate-800 rounded-2xl p-5 border border-slate-700 mb-8">
+          <div className="text-xs text-slate-400 uppercase tracking-wider mb-3">依功能</div>
+          <div className="space-y-2">
+            {featureList.map((f) => (
+              <div key={f.feature} className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-slate-300">{FEATURE_LABEL[f.feature] ?? f.feature}<span className="text-xs text-slate-500 ml-2">{fmt(f.requestCount)} 次</span></span>
+                <span className="text-slate-50 font-semibold">
+                  {fmt(f.totalTokens)}
+                  <span className="text-xs text-slate-400 font-normal ml-2">{featureTotal > 0 ? ((f.totalTokens / featureTotal) * 100).toFixed(1) : "0.0"}%</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-2 mb-3">
         {["", ...PROVIDERS.map((p) => p.key)].map((k) => (
