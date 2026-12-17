@@ -47,6 +47,8 @@ model User {
   activityLogs       MemberActivityLog[]
   assistantConversations AssistantConversation[]
   passwordResetTokens PasswordResetToken[]
+  priceAlerts        PriceAlert[]
+  telegramLink       TelegramLink?
 }
 
 model PasswordResetToken {
@@ -382,6 +384,46 @@ model MailSetting {
   resendApiKey String?
   fromEmail    String   @default("MoneyFlow <onboarding@resend.dev>")
   updatedAt    DateTime @updatedAt
+}
+
+// 個股到價提醒：背景排程每 30 分鐘檢查（見 lib/price-alert-check.ts），到價後通知一次
+model PriceAlert {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetType      String    @default("STOCK") // "STOCK"(台股) 或 "USSTOCK"(美股)
+  code           String
+  name           String?
+  direction      String    @default("BELOW") // "BELOW"(跌破) 或 "ABOVE"(漲到)
+  price          Float
+  note           String?
+  lastPrice      Float?
+  lastCheckedAt  DateTime?
+  triggeredAt    DateTime? // 到價時間，有值代表已觸發
+  triggeredPrice Float?
+  notifiedAt     DateTime? // 通知成功送達的時間，沒送達下一輪會再試
+  dismissedAt    DateTime? // 使用者按「知道了」的時間
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// 全站共用的 Telegram 通知機器人（後台設定，只會有一筆）
+model TelegramSetting {
+  id          String   @id @default(cuid())
+  botToken    String
+  botUsername String
+  updatedAt   DateTime @updatedAt
+}
+
+// 會員與 Telegram 聊天室的連結，code 是連結時的一次性代碼，完成後清空
+model TelegramLink {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chatId    String?
+  code      String?
+  updatedAt DateTime @updatedAt
 }
 
 model Category {

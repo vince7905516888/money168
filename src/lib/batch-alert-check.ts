@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { fetchLiveStockAndCryptoPrices, strategyPriceLookupKey } from "@/lib/strategy-live-prices";
-import { sendMail } from "@/lib/mailer";
+import { notifyUser } from "@/lib/notify";
+import { checkPriceAlerts } from "@/lib/price-alert-check";
 
 // 「投資策略」頁加碼價通知：每 30 分鐘掃一次有填第N次加碼目標價的列，價格跌到目標價
-// 就寄信提醒（現價 ≤ 目標價），同一批只通知一次——把這次通知時的目標價記在
+// 就通知（Telegram 優先，其次寄信；現價 ≤ 目標價），同一批只通知一次——送達後才把目標價記在
 // batchNNotifiedPrice，跟目前 batchN 值相同就不重複寄，使用者改了目標價才會視為新目標。
 // 範圍只鎖定「有填加碼目標價」的列，不是全市場排程，量級跟 taifex-auto-refresh.ts 同一等級，
 // 不會重演之前全市場排程搞到記憶體爆掉當機的問題（見 instrumentation.ts 的說明）。
@@ -67,7 +68,7 @@ async function tick() {
     const cryptoCodes = [...new Set(entries.filter((e) => e.assetType === "CRYPTO").map((e) => e.stockCode!.trim().toUpperCase()).filter(Boolean))];
     const priceMap = await fetchLiveStockAndCryptoPrices(stockCodes, cryptoCodes);
 
-    const alertsByUser = new Map<string, { email: string; items: string[] }>();
+    const alertsByUser = new Map<string, { email: string; items: string[]; marks: { id: string; data: Record<string, number> }[] }>();
 
     for (const e of entries) {
       const freshPrice = priceMap.get(strategyPriceLookupKey(e));
@@ -93,12 +94,9 @@ async function tick() {
       for (const c of checks) {
         if (c.target == null) continue;
         if (currentPrice <= c.target && c.notified !== c.target) {
-          await prisma.investmentStrategyEntry.update({
-            where: { id: e.id },
-            data: { [c.field]: c.target },
-          });
           const key = e.userId;
-          if (!alertsByUser.has(key)) alertsByUser.set(key, { email: e.user.email, items: [] });
+          if (!alertsByUser.has(key)) alertsByUser.set(key, { email: e.user.email, items: [], marks: [] });
+          alertsByUser.get(key)!.marks.push({ id: e.id, data: { [c.field]: c.target } });
           alertsByUser.get(key)!.items.push(
             `${e.stockName || e.stockCode}（${e.stockCode}）${c.label}加碼價 ${c.target} 已到價，目前價格 ${currentPrice.toFixed(2)}`
           );
@@ -106,10 +104,13 @@ async function tick() {
       }
     }
 
-    for (const [, alert] of alertsByUser) {
+    for (const [userId, alert] of alertsByUser) {
       const text = `以下投資策略項目已跌到設定的加碼價：\n\n${alert.items.join("\n")}\n\n請登入 MoneyFlow 查看「投資策略」頁詳細資訊。`;
-      const result = await sendMail(alert.email, "【MoneyFlow】投資策略加碼價通知", text);
-      if (!result.ok) console.error("[batch-alert-check] 寄信失敗:", result.error);
+      // 沒送達就不記錄，下一輪會再試
+      if (!(await notifyUser({ id: userId, email: alert.email }, "投資策略加碼價通知", text))) continue;
+      for (const m of alert.marks) {
+        await prisma.investmentStrategyEntry.updateMany({ where: { id: m.id }, data: m.data });
+      }
     }
   } catch (e) {
     console.error("[batch-alert-check] 執行失敗:", e);
@@ -118,7 +119,22 @@ async function tick() {
   }
 }
 
+let alertsRunning = false;
+
+async function alertTick() {
+  if (alertsRunning) return;
+  alertsRunning = true;
+  try {
+    await checkPriceAlerts();
+  } catch (e) {
+    console.error("[price-alert-check] 執行失敗:", e);
+  } finally {
+    alertsRunning = false;
+  }
+}
+
 export function startBatchAlertCheck() {
-  tick();
-  setInterval(tick, CHECK_INTERVAL_MS);
+  const run = () => { tick(); alertTick(); };
+  run();
+  setInterval(run, CHECK_INTERVAL_MS);
 }
