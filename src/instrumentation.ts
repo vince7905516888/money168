@@ -26,4 +26,8 @@ export async function register() {
   // tw-stock-margin-auto-refresh.ts），不逐檔股票迴圈，量級跟上面幾個排程相同。
   const { startMarginAutoRefresh } = await import("@/lib/tw-stock-margin-auto-refresh");
   startMarginAutoRefresh();
+
+  // Telegram 機器人：請 Telegram 把訊息推送到網站，只在網址有變時才重設
+  const { registerTelegramWebhook } = await import("@/lib/telegram");
+  registerTelegramWebhook().catch((e) => console.error("[telegram] 設定訊息推送失敗:", e));
 }

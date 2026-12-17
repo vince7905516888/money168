@@ -27,8 +27,6 @@ export async function POST(req: NextRequest) {
   if (action === "confirm") {
     const linked = await confirmTelegramLink(session.user.id, "private");
     if (!linked.ok) return NextResponse.json({ error: linked.error }, { status: 400 });
-    const sent = await sendTelegram(session.user.id, `MoneyFlow 已連結成功，之後到價會在這裡通知你。\n\n${await buildBatchSummary(session.user.id)}`);
-    if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: 502 });
     return NextResponse.json({ ok: true });
   }
   if (action === "test") {
@@ -46,12 +44,10 @@ export async function POST(req: NextRequest) {
       const linked = await confirmTelegramLink(session.user.id, "group");
       if (!linked.ok) return NextResponse.json({ error: linked.error }, { status: 400 });
     }
-    const sent = await sendTelegram(
-      session.user.id,
-      action === "groupConfirm" ? "MoneyFlow 已連結這個群組，之後個股到價提醒會傳到這裡。" : "這是 MoneyFlow 的群組測試通知。",
-      "group"
-    );
-    if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: 502 });
+    if (action === "groupTest") {
+      const sent = await sendTelegram(session.user.id, "這是 MoneyFlow 的群組測試通知。", "group");
+      if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: 502 });
+    }
     const link = await prisma.telegramLink.findUnique({ where: { userId: session.user.id }, select: { groupTitle: true } });
     return NextResponse.json({ ok: true, group: link?.groupTitle || "群組" });
   }

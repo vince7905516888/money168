@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getBotUsername } from "@/lib/telegram";
+import { getBotUsername, registerTelegramWebhook } from "@/lib/telegram";
 
 async function requireSuperAdmin() {
   const session = await auth();
@@ -34,5 +34,6 @@ export async function PUT(req: NextRequest) {
   } else {
     await prisma.telegramSetting.create({ data: { botToken, botUsername } });
   }
+  await registerTelegramWebhook(true);
   return NextResponse.json({ botUsername });
 }

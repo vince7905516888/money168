@@ -42,9 +42,14 @@ const MARK: Record<BatchStatus, string> = { BOUGHT: "🟢", REACHED: "🔴", WAI
 export const BATCH_LEGEND = "🟢 最後買進價已買到　🔴 已跌到、還沒買到　⚪ 還沒跌到";
 
 // Telegram 用：最後買進一行、各批加碼價一行
-export function formatBatchLines(targets: (number | null)[], lastBuy: LastBuy | undefined, currentPrice: number | null): string {
+export function formatBatchLines(
+  targets: (number | null)[],
+  lastBuy: LastBuy | undefined,
+  currentPrice: number | null,
+  { showQuantity = true }: { showQuantity?: boolean } = {}
+): string {
   const last = lastBuy
-    ? `最後買進 ${fmtPrice(lastBuy.price)}（${lastBuy.date.slice(5).replace("-", "/")}，${Number(lastBuy.quantity.toFixed(4))} 股${lastBuy.held ? "" : "，已出清"}）`
+    ? `最後買進 ${fmtPrice(lastBuy.price)}（${lastBuy.date.slice(5).replace("-", "/")}${showQuantity ? `，${Number(lastBuy.quantity.toFixed(4))} 股` : ""}${lastBuy.held ? "" : "，已出清"}）`
     : "沒有買進記錄";
   const marks = targets.flatMap((t) => (t == null ? [] : [`${MARK[batchStatus(t, lastBuy, currentPrice)]}${t}`]));
   return `${last}\n${marks.join(" ")}`;

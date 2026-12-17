@@ -1,8 +1,8 @@
-import { randomInt } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { prisma } from "@/lib/prisma";
 
 // Telegram 通知：全站共用一個機器人（後台「Telegram 設定」貼金鑰），每位會員各自連結自己的聊天室。
-// 連結方式：會員點 t.me/機器人?start=一次性代碼，或直接把代碼傳給機器人，再用 getUpdates 找出傳來同一組代碼的聊天室。
+// 連結方式：會員點 t.me/機器人?start=一次性代碼，或直接把代碼傳給機器人，機器人收到後自動完成連結（見 telegram-bot.ts）。
 // 之前已經開過機器人對話的人，按「開始」不一定會帶代碼，所以要保留直接傳代碼的方式。
 // 代碼去掉容易看錯的 0/O、1/I/L
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -12,10 +12,6 @@ interface TgResult<T> {
   result?: T;
   description?: string;
   parameters?: { migrate_to_chat_id?: number };
-}
-
-interface TgUpdate {
-  message?: { text?: string; chat: { id: number; type: string; title?: string } };
 }
 
 async function callTelegram<T>(token: string, method: string, body: object = {}): Promise<TgResult<T>> {
@@ -49,34 +45,45 @@ export async function startTelegramLink(userId: string, target: LinkTarget): Pro
   return { url: `https://t.me/${setting.botUsername}?start=${code}`, code, botUsername: setting.botUsername };
 }
 
-// 群組裡的機器人預設只收得到指名給它的指令，所以群組用「/link@機器人 代碼」
-const COMMAND = /^\/(start|link)(@\w+)?\s+/i;
-
+// 機器人收到代碼時就會完成連結並清掉代碼，這裡只確認結果
 export async function confirmTelegramLink(userId: string, target: LinkTarget): Promise<{ ok: boolean; error?: string }> {
-  const [setting, link] = await Promise.all([
-    prisma.telegramSetting.findFirst(),
-    prisma.telegramLink.findUnique({ where: { userId } }),
-  ]);
-  const code = target === "group" ? link?.groupCode : link?.code;
-  if (!setting || !code) return { ok: false, error: "請先取得代碼" };
+  const link = await prisma.telegramLink.findUnique({ where: { userId } });
+  const done = target === "group" ? link?.groupChatId && !link.groupCode : link?.chatId && !link.code;
+  if (done) return { ok: true };
+  return { ok: false, error: target === "group" ? "群組裡還沒收到代碼，請確認機器人已加入群組，並把整行指令傳到群組" : "還沒收到代碼，請把代碼傳給機器人後再試一次" };
+}
 
-  const updates = await callTelegram<TgUpdate[]>(setting.botToken, "getUpdates", { offset: -100, limit: 100, allowed_updates: ["message"] });
-  if (!updates.ok) return { ok: false, error: updates.description || "讀取 Telegram 失敗" };
-  const types = target === "group" ? ["group", "supergroup"] : ["private"];
-  const chat = updates.result?.find(
-    (u) => u.message && types.includes(u.message.chat.type) && u.message.text?.replace(COMMAND, "").trim().toUpperCase() === code
-  )?.message?.chat;
-  if (!chat) {
-    return { ok: false, error: target === "group" ? "群組裡還沒收到代碼，請確認機器人已加入群組，並把整行指令傳到群組" : "還沒收到代碼，請把代碼傳給機器人後再試一次" };
+// Telegram 推送訊息時會帶這組密碼，用來確認真的是 Telegram 傳來的；由金鑰算出，不用另外保存
+export const webhookSecret = (token: string) => createHash("sha256").update(`webhook:${token}`).digest("hex");
+
+// 請 Telegram 把訊息推送到網站。開機時呼叫（網址沒變就不動），更換金鑰時強制重設
+export async function registerTelegramWebhook(force = false): Promise<void> {
+  const domain = process.env.RAILWAY_PUBLIC_DOMAIN;
+  const setting = domain ? await prisma.telegramSetting.findFirst() : null;
+  if (!setting) return;
+  const url = `https://${domain}/api/telegram/webhook`;
+  if (!force) {
+    const info = await callTelegram<{ url: string }>(setting.botToken, "getWebhookInfo");
+    if (info.result?.url === url) return;
   }
-
-  await prisma.telegramLink.update({
-    where: { userId },
-    data: target === "group"
-      ? { groupChatId: String(chat.id), groupTitle: chat.title ?? null, groupCode: null }
-      : { chatId: String(chat.id), code: null },
+  const res = await callTelegram(setting.botToken, "setWebhook", {
+    url,
+    secret_token: webhookSecret(setting.botToken),
+    allowed_updates: ["message"],
+    drop_pending_updates: true,
   });
-  return { ok: true };
+  if (!res.ok) console.error("[telegram] 設定訊息推送失敗:", res.description);
+}
+
+export async function replyTelegram(chatId: string, text: string, messageId: number): Promise<void> {
+  const setting = await prisma.telegramSetting.findFirst();
+  if (!setting) return;
+  const res = await callTelegram(setting.botToken, "sendMessage", {
+    chat_id: chatId,
+    text: text.slice(0, 4000),
+    reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
+  });
+  if (!res.ok) console.error("[telegram] 回覆失敗:", res.description);
 }
 
 export async function sendTelegram(userId: string, text: string, target: LinkTarget = "private"): Promise<{ ok: boolean; error?: string }> {
