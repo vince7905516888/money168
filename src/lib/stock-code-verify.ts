@@ -10,7 +10,7 @@ const CODE = /(\*{0,2}\s*[（(]\s*)(\d{4,6}[A-Z]?)(?:\.TWO?)?(?=\s*[）)])/g;
 // 影片裡常混用的同音近形字，視為同一個字來比對
 const VARIANTS: Record<string, string> = { 臺: "台", 燿: "耀", 綫: "線", 峯: "峰", 羣: "群", 昇: "升" };
 
-const norm = (s: string) =>
+export const normStockName = (s: string) =>
   [...s.toUpperCase().replace(/[\s*＊]/g, "").replace(/-(KY|DR|創)$/, "")].map((c) => VARIANTS[c] ?? c).join("");
 
 // 長度相同且剛好差一個字
@@ -33,7 +33,7 @@ export function verifyStockCodes(text: string, directory: StockDirEntry[]): Veri
   const byCode = new Map(directory.map((s) => [s.code, s]));
   const byName = new Map<string, StockDirEntry[]>();
   for (const s of directory) {
-    const k = norm(s.name);
+    const k = normStockName(s.name);
     if (k) byName.set(k, [...(byName.get(k) ?? []), s]);
   }
 
@@ -46,9 +46,9 @@ export function verifyStockCodes(text: string, directory: StockDirEntry[]): Veri
     if (!said) continue;
     stats.checked++;
 
-    const key = norm(said);
+    const key = normStockName(said);
     const entry = byCode.get(code);
-    const official = entry ? norm(entry.name) : "";
+    const official = entry ? normStockName(entry.name) : "";
     if (entry && key.includes(official)) continue; // 「世界先進」含「世界」也算相符
     const exact = byName.get(key) ?? [];
     const isEtf = code.startsWith("00");

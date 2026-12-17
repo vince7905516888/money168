@@ -26,6 +26,8 @@ import type { StockNewsItem } from "@/lib/tw-stock-news";
 import { findSwingLevels, type SwingLevel } from "@/lib/support-resistance";
 import { useWatchlistAlerts } from "@/lib/use-watchlist-alerts";
 import NumberInput from "@/components/ui/NumberInput";
+import CollapsibleCard from "@/components/ui/CollapsibleCard";
+import type { AnalystStock } from "@/lib/analyst-stocks";
 
 const SYNC_ID = "tw-stock-charts";
 
@@ -1157,6 +1159,18 @@ export default function TwStockPage() {
   // 觀察名單按鈕一律顯示（不管會員層級），沒有權限的話點了顯示提示而不是直接隱藏功能
   const [showWatchlistLockedHint, setShowWatchlistLockedHint] = useState(false);
 
+  const addToWatchlist = (code: string, name: string | null) => {
+    setWatchlist((prev) => [{ id: `pending-${code}`, code, name }, ...prev]);
+    fetch("/api/market/tw-stock/watchlist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((item) => setWatchlist((prev) => prev.map((w) => (w.code === item.code ? item : w))))
+      .catch(() => setWatchlist((prev) => prev.filter((w) => w.id !== `pending-${code}`)));
+  };
+
   const toggleWatchlist = async () => {
     if (!data) return;
     if (!watchlistEnabled) {
@@ -1167,19 +1181,19 @@ export default function TwStockPage() {
       setWatchlist((prev) => prev.filter((w) => w.code !== data.code));
       fetch(`/api/market/tw-stock/watchlist/${data.code}`, { method: "DELETE" }).catch(() => {});
     } else {
-      setWatchlist((prev) => [{ id: `pending-${data.code}`, code: data.code, name: data.name }, ...prev]);
-      fetch("/api/market/tw-stock/watchlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: data.code }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((item) => {
-          if (item) setWatchlist((prev) => prev.map((w) => (w.code === item.code ? item : w)));
-        })
-        .catch(() => {});
+      addToWatchlist(data.code, data.name);
     }
   };
+
+  // 分析師推薦名單：最近影片重點提到、但還沒在觀察名單裡的股票；加入觀察名單後就會從這裡消失
+  const [analystStocks, setAnalystStocks] = useState<{ days: number; stocks: AnalystStock[] } | null>(null);
+  useEffect(() => {
+    fetch("/api/market/tw-stock/analyst-stocks")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setAnalystStocks)
+      .catch(() => {});
+  }, []);
+  const newAnalystStocks = (analystStocks?.stocks ?? []).filter((s) => !watchlist.some((w) => w.code === s.code));
 
   const removeFromWatchlist = (code: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1569,11 +1583,10 @@ export default function TwStockPage() {
           每檔下面附一行技術面綜合評分（偏多/偏空＋關鍵理由），跟股票頁同一套規則式判讀，
           不是AI/機器學習預測，僅供參考不構成投資建議 */}
       {watchlistEnabled && watchlist.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-6 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-50">
-            <span className="text-xs text-slate-400">
-              觀察名單{watchPredictionsLoading ? "（評分計算中...）" : ""}
-            </span>
+        <CollapsibleCard
+          storageKey="tw-watchlist"
+          title={<>觀察名單（{watchlist.length} 檔）{watchPredictionsLoading ? "評分計算中..." : ""}</>}
+          action={
             <button
               type="button"
               onClick={handleSyncWatchlist}
@@ -1582,7 +1595,8 @@ export default function TwStockPage() {
             >
               {syncingWatchlist ? "同步中..." : "🔄 同步更新"}
             </button>
-          </div>
+          }
+        >
           <div className="divide-y divide-slate-50">
             {watchlist.map((w, i) => {
               const pred = watchPredictions[w.code];
@@ -1649,16 +1663,51 @@ export default function TwStockPage() {
               );
             })}
           </div>
-        </div>
+        </CollapsibleCard>
+      )}
+
+      {/* 分析師推薦名單：影片重點提到、還沒加入觀察名單的股票 */}
+      {newAnalystStocks.length > 0 && (
+        <CollapsibleCard storageKey="tw-analyst-stocks" title={<>分析師推薦名單（{newAnalystStocks.length} 檔）</>}>
+          <p className="text-[11px] text-slate-400 px-5 py-2.5 border-b border-slate-50">
+            最近 {analystStocks?.days} 天影片重點提到、還沒在觀察名單的股票。提到不一定是建議買進，請看說明
+          </p>
+          <div className="divide-y divide-slate-50 max-h-[28rem] overflow-y-auto">
+            {newAnalystStocks.map((s) => (
+              <div key={s.code} className="flex items-start justify-between gap-3 px-5 py-2.5 hover:bg-slate-50 transition-colors">
+                <button type="button" onClick={() => selectWatchStock(s.code)} className="min-w-0 flex-1 text-left">
+                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-sm text-slate-700">{s.name}</span>
+                    <span className="text-xs text-slate-400">{s.code}</span>
+                    {s.analysts.map((a) => (
+                      <span key={a} className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">{a}</span>
+                    ))}
+                  </span>
+                  {s.analysts.map((a) => {
+                    const m = s.mentions.find((x) => x.analyst === a && x.note);
+                    return m && (
+                      <span key={a} className="block text-xs text-slate-500 mt-1 leading-relaxed">
+                        {m.date.slice(5).replace("-", "/")} {a}：{m.note}
+                      </span>
+                    );
+                  })}
+                </button>
+                {watchlistEnabled && (
+                  <button type="button" onClick={() => addToWatchlist(s.code, s.name)} aria-label={`${s.name} 加入觀察名單`}
+                    className="shrink-0 text-xs text-indigo-600 border border-indigo-200 rounded-lg px-2.5 py-1 hover:bg-indigo-50 transition-colors">
+                    ＋ 觀察
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </CollapsibleCard>
       )}
 
       {/* 即時成交量排行：走永豐Shioaji scanners，跟下面T86買賣超前15名不同——這個是盤中即時成交量排行，
           不是收盤後才有的法人籌碼資料 */}
       {volumeRanking && volumeRanking.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-6">
-          <div className="px-5 py-3 bg-indigo-50 border-b border-indigo-100">
-            <h3 className="text-sm font-semibold text-indigo-600">即時成交量排行</h3>
-          </div>
+        <CollapsibleCard storageKey="tw-volume-ranking" title="即時成交量排行">
           <div className="divide-y divide-slate-50">
             {volumeRanking.map((r) => (
               <button
@@ -1679,7 +1728,7 @@ export default function TwStockPage() {
             ))}
           </div>
           <p className="text-[11px] text-slate-400 px-5 py-2.5">資料源：永豐證券 Shioaji 即時成交量排行，點列可直接查詢該檔</p>
-        </div>
+        </CollapsibleCard>
       )}
 
       {/* 期貨三大法人未平倉：跟目前查詢的股票無關，市場總體籌碼指標，走期交所TAIFEX（跟證交所是不同單位） */}

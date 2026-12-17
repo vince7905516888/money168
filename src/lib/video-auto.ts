@@ -42,7 +42,7 @@ export function matchesSource(video: FeedVideo, source: { includeText: string; e
 }
 
 export const taipeiDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
-const runTime = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00+08:00`).getTime();
+export const runTime = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00+08:00`).getTime();
 
 // 當天抓取時間前發布、符合規則的影片中最新的一支；那之前沒有的話，取之後最早上傳的一支。
 // 固定以抓取時間為準，補做時才會選到同一支
@@ -104,7 +104,7 @@ async function processVideo(source: Source, video: VideoRef, day: string, userId
 }
 
 // 用量記在最高權限管理員名下，跟後台手動整理一致
-const billingAdmin = () => prisma.user.findFirst({ where: { role: "ADMIN", isSuperAdmin: true }, select: { id: true } });
+export const billingAdmin = () => prisma.user.findFirst({ where: { role: "ADMIN", isSuperAdmin: true }, select: { id: true } });
 
 // 後台按「重試」：直接重做那一支，不受每天執行時間與次數上限限制
 export async function retryVideoJob(id: string): Promise<(() => Promise<void>) | null> {

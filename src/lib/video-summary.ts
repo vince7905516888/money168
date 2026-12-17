@@ -1,10 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { generateWithGemini } from "@/lib/gemini";
 import { getStockDirectory } from "@/lib/tw-stock-directory";
 import { verifyStockCodes } from "@/lib/stock-code-verify";
-
-// 與 /api/assistant/chat 共用同一個正式版本，Google 下架舊版時要一併來這裡改。
-const GEMINI_MODEL = "gemini-3.6-flash";
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 // 摘要以準確為優先：每點附影片時間方便回頭查證，聽不清楚的要標出來而不是猜
 const SYSTEM_INSTRUCTION = `你是投資分析助理，會收到一段 YouTube 影片（通常是財經/股市分析師的節目）。
@@ -38,55 +35,15 @@ export type VideoSummaryResult = { ok: true; saved: { id: string; url: string; t
 
 // 請 Gemini 看完 YouTube 影片並整理重點，核對股票代碼後存成摘要。後台手動整理與每日自動整理共用
 export async function summarizeVideo(url: string, userId: string): Promise<VideoSummaryResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return { ok: false, error: "尚未設定 GEMINI_API_KEY" };
-
   try {
-    const body = JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-      contents: [{
-        role: "user",
-        parts: [
-          { fileData: { fileUri: url } },
-          { text: "請依照系統指示整理這部影片的重點。" },
-        ],
-      }],
+    const result = await generateWithGemini({
+      system: SYSTEM_INSTRUCTION,
+      parts: [{ fileData: { fileUri: url } }, { text: "請依照系統指示整理這部影片的重點。" }],
+      userId,
+      feature: "video-summary",
     });
-
-    // Gemini 在模型忙碌時會回 503「currently experiencing high demand」，屬於暫時性狀況，
-    // 影片摘要（fileData 讀取 YouTube 影片）比純文字請求更吃資源，忙碌時比一般對話更容易碰到，
-    // 所以重試次數與總等待時間都拉長一點，提高在忙碌高峰期間仍能成功的機會。
-    let res: Response;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let data: any;
-    const delaysMs = [2000, 4000, 8000, 15000, 20000];
-    const maxAttempts = delaysMs.length + 1;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      res = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-      });
-      data = await res.json();
-
-      const isOverloaded = res.status === 503 || /overload|high demand/i.test(data?.error?.message ?? "");
-      if (res.ok || !isOverloaded || attempt === maxAttempts) break;
-      await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt - 1]));
-    }
-
-    if (!res!.ok) {
-      console.error("Gemini video summary error:", data);
-      const message: string = data?.error?.message || "AI 服務目前無法回應";
-      const friendly = /prepayment|billing|credit/i.test(message)
-        ? "Gemini API 帳號額度不足，請到 Google AI Studio 設定計費後再試"
-        : /overload|high demand/i.test(message)
-        ? "Gemini 模型目前處於高峰忙碌狀態，已自動重試多次仍失敗（這是 Google 那邊的暫時性問題，不是本站故障），建議過幾分鐘後再試一次"
-        : message;
-      return { ok: false, error: friendly };
-    }
-
-    const parts: { text?: string }[] = data?.candidates?.[0]?.content?.parts ?? [];
-    const rawSummary = parts.map((p) => p.text ?? "").join("");
+    if (!result.ok) return result;
+    const rawSummary = result.text;
     if (!rawSummary) {
       return { ok: false, error: "AI 沒有回應內容，請確認影片是公開可觀看的，再試一次" };
     }
@@ -97,22 +54,6 @@ export async function summarizeVideo(url: string, userId: string): Promise<Video
     const summary = verified.pending + verified.fixed > 0
       ? `${verified.text.trimEnd()}\n\n（股票代碼核對：共 ${verified.checked} 個，系統更正 ${verified.fixed} 個、待確認 ${verified.pending} 個）`
       : verified.text;
-
-    const usage = data?.usageMetadata;
-    if (usage) {
-      await prisma.tokenUsageLog
-        .create({
-          data: {
-            userId,
-            feature: "video-summary",
-            model: GEMINI_MODEL,
-            promptTokens: usage.promptTokenCount ?? 0,
-            completionTokens: usage.candidatesTokenCount ?? 0,
-            totalTokens: usage.totalTokenCount ?? 0,
-          },
-        })
-        .catch((e) => console.error("token usage log failed:", e));
-    }
 
     const saved = await prisma.analystVideoSummary.create({
       data: { url, summary },
