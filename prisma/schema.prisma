@@ -49,6 +49,7 @@ model User {
   passwordResetTokens PasswordResetToken[]
   priceAlerts        PriceAlert[]
   telegramLink       TelegramLink?
+  lineLink           LineLink?
 }
 
 model PasswordResetToken {
@@ -455,6 +456,33 @@ model TelegramLink {
   highlightsPrivate Boolean @default(true)
   highlightsGroup   Boolean @default(false)
   updatedAt DateTime @updatedAt
+}
+
+// LINE 官方帳號（Messaging API），後台「LINE 設定」填寫；Channel secret 只存在這裡
+model LineSetting {
+  id            String   @id @default(cuid())
+  channelId     String
+  channelSecret String
+  displayName   String
+  basicId       String // 官方帳號 ID，例如 @123abcde，用來產生加好友連結
+  updatedAt     DateTime @updatedAt
+}
+
+// 會員與 LINE 的連結。推送依收到人數計費，所以股市要點預設只推每晚的總整理
+model LineLink {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lineUserId        String?
+  code              String?
+  groupId           String?
+  groupName         String?
+  groupCode         String?
+  highlightsPrivate String   @default("DIGEST") // OFF、DIGEST（只推總整理）、ALL
+  highlightsGroup   String   @default("DIGEST")
+  updatedAt         DateTime @updatedAt
+
+  @@index([lineUserId])
 }
 
 model Category {

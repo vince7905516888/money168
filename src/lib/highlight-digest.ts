@@ -80,7 +80,7 @@ export async function digestTick(now = new Date()): Promise<void> {
     // digestDay 唯一：兩個網站同時執行時只有一個會新增成功並發送
     const { count } = await prisma.videoHighlight.createMany({ data: [{ ...digest, date: new Date(day), digestDay: day }], skipDuplicates: true });
     publishedDay = day;
-    if (count === 1) await broadcastHighlight(formatHighlight({ ...digest, date: new Date(day), url: null }));
+    if (count === 1) await broadcastHighlight(formatHighlight({ ...digest, date: new Date(day), url: null }), { digest: true });
   } catch (e) {
     console.error("[digest] 執行失敗:", e);
   } finally {

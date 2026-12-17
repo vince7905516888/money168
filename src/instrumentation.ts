@@ -38,4 +38,8 @@ export async function register() {
   // Telegram 機器人：請 Telegram 把訊息推送到網站，只在網址有變時才重設
   const { registerTelegramWebhook } = await import("@/lib/telegram");
   registerTelegramWebhook().catch((e) => console.error("[telegram] 設定訊息推送失敗:", e));
+
+  // LINE 官方帳號：網址可能隨部署改變，開機時重設 Webhook
+  const { registerLineWebhook } = await import("@/lib/line");
+  registerLineWebhook().catch((e) => console.error("[line] 設定 Webhook 失敗:", e));
 }

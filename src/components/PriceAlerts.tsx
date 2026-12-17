@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { authFetch } from "@/lib/api-fetch";
 import NumberInput from "@/components/ui/NumberInput";
 import TelegramLinkBar from "@/components/TelegramLinkBar";
+import LineLinkBar from "@/components/LineLinkBar";
 
 export interface PriceAlert {
   id: string;
@@ -91,6 +92,7 @@ export default function PriceAlerts({ alerts, reload, target, onTarget }: Props)
         <button type="button" onClick={() => onTarget(EMPTY)} className="text-sm text-indigo-600 font-medium hover:underline whitespace-nowrap">+ 新增提醒</button>
       </div>
       <TelegramLinkBar group={group} onGroup={setGroup} />
+      <LineLinkBar />
       {sorted.length === 0 ? (
         <p className="px-5 py-5 text-sm text-slate-400">還沒有設定提醒</p>
       ) : (
