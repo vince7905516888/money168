@@ -2,10 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { summarizeVideo } from "@/lib/video-summary";
 import { broadcastHighlight, formatHighlight } from "@/lib/highlight-broadcast";
 
-// 每日影片重點自動整理：讀取來源頻道的 YouTube 更新清單，挑出符合規則的新影片，
-// 請 Gemini 整理後新增到「每日影片重點」，並同步到 Telegram。
-const CHECK_INTERVAL_MS = 15 * 60 * 1000;
-const MAX_AGE_MS = 36 * 60 * 60 * 1000; // 太舊的影片不補
+// 每日影片重點自動整理：每天晚上 8 點（台灣時間）讀取來源頻道的 YouTube 更新清單，
+// 取當天最新的一支影片請 Gemini 整理，新增到「每日影片重點」，並同步到 Telegram。
+const RUN_HOUR = 20;
+const TICK_MS = 60 * 1000;
+const RETRY_INTERVAL_MS = 15 * 60 * 1000; // 8 點沒成功的（Gemini 忙線、網站剛好重啟），當天午夜前每 15 分鐘補做
 const MAX_ATTEMPTS = 5; // 影片剛上架時 Gemini 可能還讀不到，隔一輪再試
 const STALE_MS = 30 * 60 * 1000; // 處理到一半網站重新部署時，超過這個時間就當作中斷、重新處理
 
@@ -42,8 +43,17 @@ export function matchesSource(video: FeedVideo, source: { includeText: string; e
 }
 
 export const taipeiDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+const runTime = (day: string) => new Date(`${day}T${RUN_HOUR}:00:00+08:00`).getTime();
+
+// 當天晚上 8 點前發布、符合規則的影片中最新的一支；固定以 8 點為準，補做時才會選到同一支
+export function latestOfDay(videos: FeedVideo[], source: { includeText: string; excludeText: string }, day: string): FeedVideo | undefined {
+  return videos
+    .filter((v) => taipeiDay(v.published) === day && v.published.getTime() <= runTime(day) && matchesSource(v, source))
+    .sort((a, b) => b.published.getTime() - a.published.getTime())[0];
+}
 
 type Source = { id: string; highlightTitle: string };
+type VideoRef = { videoId: string };
 
 // 搶到這支影片的處理權才回傳 true；同一支影片不會被兩個執行中的網站同時處理
 async function claim(source: Source, video: FeedVideo, day: string): Promise<boolean> {
@@ -67,7 +77,7 @@ async function claim(source: Source, video: FeedVideo, day: string): Promise<boo
   return count === 1;
 }
 
-async function processVideo(source: Source, video: FeedVideo, day: string, userId: string): Promise<void> {
+async function processVideo(source: Source, video: VideoRef, day: string, userId: string): Promise<void> {
   const finish = (data: { status: string; error?: string | null }) => prisma.videoAutoJob.updateMany({ where: { videoId: video.videoId }, data });
   try {
     // 已經手動新增過這支就不重複新增
@@ -92,28 +102,33 @@ async function processVideo(source: Source, video: FeedVideo, day: string, userI
   }
 }
 
+// 用量記在最高權限管理員名下，跟後台手動整理一致
+const billingAdmin = () => prisma.user.findFirst({ where: { role: "ADMIN", isSuperAdmin: true }, select: { id: true } });
+
+// 後台按「重試」：直接重做那一支，不受每天 8 點與次數上限限制
+export async function retryVideoJob(id: string): Promise<(() => Promise<void>) | null> {
+  const job = await prisma.videoAutoJob.findUnique({ where: { id }, include: { source: true } });
+  const admin = await billingAdmin();
+  if (!job || !admin) return null;
+  const { count } = await prisma.videoAutoJob.updateMany({ where: { id, status: "FAILED" }, data: { status: "RUNNING", attempts: { increment: 1 }, error: null } });
+  return count === 1 ? () => processVideo(job.source, job, job.day, admin.id) : null;
+}
+
 let running = false;
 
-export async function checkVideoSources(): Promise<void> {
+export async function checkVideoSources(day: string): Promise<void> {
   if (running) return;
   running = true;
   try {
     const sources = await prisma.videoSource.findMany({ where: { enabled: true } });
     if (sources.length === 0) return;
-    // 用量記在最高權限管理員名下，跟後台手動整理一致
-    const admin = await prisma.user.findFirst({ where: { role: "ADMIN", isSuperAdmin: true }, select: { id: true } });
+    const admin = await billingAdmin();
     if (!admin) return;
 
     for (const source of sources) {
       try {
-        const since = Math.max(source.activeFrom.getTime(), Date.now() - MAX_AGE_MS);
-        const videos = (await fetchFeed(source.channelId))
-          .filter((v) => v.published.getTime() >= since && matchesSource(v, source))
-          .sort((a, b) => a.published.getTime() - b.published.getTime());
-        for (const video of videos) {
-          const day = taipeiDay(video.published);
-          if (await claim(source, video, day)) await processVideo(source, video, day, admin.id);
-        }
+        const video = latestOfDay(await fetchFeed(source.channelId), source, day);
+        if (video && (await claim(source, video, day))) await processVideo(source, video, day, admin.id);
       } catch (e) {
         console.error(`[video-auto] ${source.name} 檢查失敗:`, e);
       }
@@ -125,7 +140,19 @@ export async function checkVideoSources(): Promise<void> {
   }
 }
 
+let lastRun = 0;
+
+// 每分鐘看一次時間：過了晚上 8 點就執行。網站在 8 點剛好重啟也會補上，已整理過的不會重做
+export async function tick(now = new Date()): Promise<void> {
+  const day = taipeiDay(now);
+  const start = runTime(day);
+  if (now.getTime() < start) return;
+  if (lastRun >= start && now.getTime() - lastRun < RETRY_INTERVAL_MS) return;
+  lastRun = now.getTime();
+  await checkVideoSources(day);
+}
+
 export function startVideoAuto() {
-  checkVideoSources();
-  setInterval(checkVideoSources, CHECK_INTERVAL_MS);
+  tick();
+  setInterval(() => tick(), TICK_MS);
 }

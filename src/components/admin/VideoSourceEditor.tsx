@@ -72,7 +72,7 @@ export default function VideoSourceEditor() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold text-slate-50">影片重點自動整理</h2>
-          <p className="text-xs text-slate-400 mt-0.5">每 15 分鐘檢查一次，有符合規則的新影片就自動整理、發布到「股市要點」並同步 Telegram。每個來源一天一支，每支約 20 萬 token</p>
+          <p className="text-xs text-slate-400 mt-0.5">每天晚上 8 點，每位分析師取當天最新的一支影片自動整理，新增到下方紀錄、前台「股市要點」並同步 Telegram。不含 Shorts，每支約 20 萬 token</p>
         </div>
         <button type="button" onClick={() => open(EMPTY)} className="text-sm text-indigo-400 font-medium hover:underline whitespace-nowrap">+ 新增頻道</button>
       </div>

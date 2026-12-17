@@ -1,7 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { checkVideoSources, fetchFeed, matchesSource, taipeiDay } from "@/lib/video-auto";
+import { fetchFeed, latestOfDay, retryVideoJob, taipeiDay } from "@/lib/video-auto";
 
 async function isAdmin() {
   const session = await auth();
@@ -51,20 +51,18 @@ export async function POST(req: NextRequest) {
     const { includeText, excludeText } = parseFields(body);
     const videos = await fetchFeed(source.channelId).catch(() => null);
     if (!videos) return NextResponse.json({ error: "讀不到這個頻道的影片清單，請稍後再試" }, { status: 502 });
-    const days = new Set<string>();
-    const picked = videos
-      .filter((v) => matchesSource(v, { includeText, excludeText }))
-      .sort((a, b) => a.published.getTime() - b.published.getTime())
-      .filter((v) => { const day = taipeiDay(v.published); if (days.has(day)) return false; days.add(day); return true; })
-      .map((v) => ({ day: taipeiDay(v.published), title: v.title }))
-      .reverse();
+    const days = [...new Set(videos.map((v) => taipeiDay(v.published)))].sort().reverse();
+    const picked = days.flatMap((day) => {
+      const video = latestOfDay(videos, { includeText, excludeText }, day);
+      return video ? [{ day, title: video.title }] : [];
+    });
     return NextResponse.json({ total: videos.length, picked });
   }
 
   if (body.action === "retry") {
-    const { count } = await prisma.videoAutoJob.updateMany({ where: { id: text(body.id, 40), status: "FAILED", createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } }, data: { attempts: 0 } });
-    if (count === 0) return bad("這支影片不需要重試，或已超過一天，請改用手動整理");
-    after(() => checkVideoSources());
+    const run = await retryVideoJob(text(body.id, 40));
+    if (!run) return bad("這支影片不需要重試");
+    after(run);
     return NextResponse.json({ ok: true });
   }
 
@@ -82,8 +80,7 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const where = { id: text(body.id, 40) };
   if (typeof body.enabled === "boolean" && body.name === undefined) {
-    // 重新啟用時只處理之後發布的影片，不回頭補停用期間的
-    await prisma.videoSource.updateMany({ where: { ...where, enabled: !body.enabled }, data: { enabled: body.enabled, ...(body.enabled ? { activeFrom: new Date() } : {}) } });
+    await prisma.videoSource.updateMany({ where, data: { enabled: body.enabled } });
     return NextResponse.json({ ok: true });
   }
   const data = parseFields(body);

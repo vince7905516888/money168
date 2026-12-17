@@ -645,7 +645,6 @@ model VideoSource {
   includeText    String   @default("") // 影片標題必須包含的文字，多個用逗號分開、全部都要符合
   excludeText    String   @default("") // 影片標題不可包含的文字，多個用逗號分開、符合任一個就略過
   enabled        Boolean  @default(true)
-  activeFrom     DateTime @default(now()) // 只處理這個時間之後發布的影片，重新啟用時會更新，不回頭補舊片
   createdAt      DateTime @default(now())
   jobs           VideoAutoJob[]
 }

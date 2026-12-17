@@ -27,8 +27,7 @@ export async function register() {
   const { startMarginAutoRefresh } = await import("@/lib/tw-stock-margin-auto-refresh");
   startMarginAutoRefresh();
 
-  // 每日影片重點自動整理：每 15 分鐘看一次來源頻道的更新清單（每個頻道一支小型 API），
-  // 有符合的新影片才請 Gemini 整理，一次一支。
+  // 每日影片重點自動整理：每天台灣時間晚上 8 點，每個來源頻道取當天最新的一支影片請 Gemini 整理。
   const { startVideoAuto } = await import("@/lib/video-auto");
   startVideoAuto();
 
