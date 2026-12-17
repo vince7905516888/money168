@@ -75,15 +75,23 @@ export async function registerTelegramWebhook(force = false): Promise<void> {
   if (!res.ok) console.error("[telegram] 設定訊息推送失敗:", res.description);
 }
 
-export async function replyTelegram(chatId: string, text: string, messageId: number): Promise<void> {
+export async function replyTelegram(chatId: string, text: string, messageId: number): Promise<number | null> {
   const setting = await prisma.telegramSetting.findFirst();
-  if (!setting) return;
-  const res = await callTelegram(setting.botToken, "sendMessage", {
+  if (!setting) return null;
+  const res = await callTelegram<{ message_id: number }>(setting.botToken, "sendMessage", {
     chat_id: chatId,
     text: text.slice(0, 4000),
     reply_parameters: { message_id: messageId, allow_sending_without_reply: true },
   });
   if (!res.ok) console.error("[telegram] 回覆失敗:", res.description);
+  return res.result?.message_id ?? null;
+}
+
+export async function editTelegram(chatId: string, messageId: number, text: string): Promise<void> {
+  const setting = await prisma.telegramSetting.findFirst();
+  if (!setting) return;
+  const res = await callTelegram(setting.botToken, "editMessageText", { chat_id: chatId, message_id: messageId, text: text.slice(0, 4000) });
+  if (!res.ok) console.error("[telegram] 更新訊息失敗:", res.description);
 }
 
 export async function sendTelegram(userId: string, text: string, target: LinkTarget = "private"): Promise<{ ok: boolean; error?: string }> {

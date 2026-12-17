@@ -410,6 +410,18 @@ model PriceAlert {
   @@index([userId])
 }
 
+// 個股未來趨勢（GPT 預估）的快取：每檔每個交易日只算一次，內容與會員無關（見 lib/stock-trend.ts）
+model StockTrend {
+  id        String   @id @default(cuid())
+  assetType String
+  code      String
+  text      String
+  model     String
+  createdAt DateTime @default(now())
+
+  @@unique([assetType, code])
+}
+
 // 全站共用的 Telegram 通知機器人（後台設定，只會有一筆）
 model TelegramSetting {
   id          String   @id @default(cuid())

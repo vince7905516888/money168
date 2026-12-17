@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { webhookSecret } from "@/lib/telegram";
 import { handleTelegramMessage, type TgMessage } from "@/lib/telegram-bot";
@@ -19,11 +19,9 @@ export async function POST(req: NextRequest) {
   if (update.message && update.update_id != null && !seen.has(update.update_id)) {
     seen.add(update.update_id);
     if (seen.size > 500) seen.delete(seen.values().next().value!);
-    try {
-      await handleTelegramMessage(update.message);
-    } catch (e) {
-      console.error("[telegram-webhook] 處理失敗:", e);
-    }
+    const message = update.message;
+    // 趨勢分析要十幾秒，先回應 Telegram 再處理，避免它以為失敗而重送
+    after(() => handleTelegramMessage(message).catch((e) => console.error("[telegram-webhook] 處理失敗:", e)));
   }
   return NextResponse.json({ ok: true });
 }

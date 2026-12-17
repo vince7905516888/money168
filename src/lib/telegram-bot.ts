@@ -3,7 +3,8 @@ import { BATCH_FIELDS, batchStatus, fmtPrice, formatBatchLines, lastBuysByCode, 
 import { buildBatchSummary } from "@/lib/batch-summary";
 import { fetchAlertPrices } from "@/lib/price-alert-check";
 import { getStockDirectory } from "@/lib/tw-stock-directory";
-import { replyTelegram } from "@/lib/telegram";
+import { editTelegram, replyTelegram } from "@/lib/telegram";
+import { createTrend, readTrend, type TrendStock } from "@/lib/stock-trend";
 
 // 處理 Telegram 傳來的訊息：連結代碼、查詢個股。
 // 身分判斷：私人對話的編號就是對方的 Telegram 使用者編號，所以群組裡看發言者編號就知道是哪位會員，
@@ -49,8 +50,8 @@ function progressLines(targets: (number | null)[], lastBuy: LastBuy | undefined,
   return lines;
 }
 
-// 找不到這檔股票回傳 null；找得到但會員沒有任何資料回傳空字串
-export async function buildStockReply(userId: string, query: string, isGroup: boolean): Promise<string | null> {
+// 找不到這檔股票回傳 null；找得到但會員沒有任何資料時 text 是空字串
+export async function buildStockReply(userId: string, query: string, isGroup: boolean): Promise<{ text: string; stock: TrendStock } | null> {
   const q = normalize(query);
   const types = ["STOCK", "USSTOCK"] as const;
   const [entries, investments, directory] = await Promise.all([
@@ -73,11 +74,13 @@ export async function buildStockReply(userId: string, query: string, isGroup: bo
   const code = normalize(hit.code);
   const mine = entries.filter((e) => e.assetType === hit.type && normalize(e.stockCode!) === code);
   const lastBuy = lastBuysByCode(investments.filter((i) => i.type === hit.type)).get(code);
-  if (mine.length === 0 && !lastBuy) return "";
+
+  const name = directory.find((s) => hit.type === "STOCK" && s.code === code)?.name ?? hit.name ?? code;
+  const stock = { type: hit.type, code, name };
+  if (mine.length === 0 && !lastBuy) return { text: "", stock };
 
   const live = (await fetchAlertPrices([{ assetType: hit.type, code }]).catch(() => null))?.get(`${hit.type}:${code}`);
   const price = live ?? mine[0]?.currentPrice ?? null;
-  const name = directory.find((s) => hit.type === "STOCK" && s.code === code)?.name ?? hit.name ?? code;
   const lines = [`${name}（${code}）現價 ${price == null ? "—" : fmtPrice(price)}`];
   if (mine.length === 0) {
     lines.push(formatBatchLines([], lastBuy, price, { showQuantity: !isGroup }).trim(), "沒有設定加碼價");
@@ -87,7 +90,7 @@ export async function buildStockReply(userId: string, query: string, isGroup: bo
     const [last, marks] = formatBatchLines(targets, lastBuy, price, { showQuantity: !isGroup }).split("\n");
     lines.push(last, ...(e.plan ? [`策略方案：${e.plan}`] : []), ...progressLines(targets, lastBuy, price), ...(marks ? [marks] : []));
   }
-  return lines.join("\n");
+  return { text: lines.join("\n"), stock };
 }
 
 export async function handleTelegramMessage(msg: TgMessage): Promise<void> {
@@ -124,6 +127,12 @@ export async function handleTelegramMessage(msg: TgMessage): Promise<void> {
     return;
   }
   const answer = await buildStockReply(link.userId, query, isGroup);
-  if (answer) await reply(answer);
-  else if (explicit) await reply(answer === null ? `找不到「${query}」，請輸入完整的股票名稱或代碼` : `「${query}」沒有買進記錄，也沒有設定加碼價`);
+  if (answer?.text) {
+    // 今天算過的趨勢直接附上；還沒算過就先回覆現有內容，GPT 算好再補進同一則訊息
+    const ready = await readTrend(answer.stock).catch(() => null);
+    const sentId = await reply(`${answer.text}\n\n${ready ?? "未來趨勢分析中，約需 10～20 秒…"}`);
+    if (ready || sentId == null) return;
+    const trend = await createTrend(answer.stock, link.userId).catch((e) => { console.error("[stock-trend] 失敗:", e); return null; });
+    await editTelegram(chatId, sentId, `${answer.text}\n\n${trend ?? "未來趨勢暫時無法分析，請稍後再查一次"}`);
+  } else if (explicit) await reply(answer === null ? `找不到「${query}」，請輸入完整的股票名稱或代碼` : `「${query}」沒有買進記錄，也沒有設定加碼價`);
 }

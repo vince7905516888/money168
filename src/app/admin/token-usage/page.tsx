@@ -24,7 +24,7 @@ interface FeatureRow {
   totalTokens: number;
 }
 
-const FEATURE_LABEL: Record<string, string> = { assistant: "智能助理", receipt: "收據辨識", "video-summary": "影片摘要" };
+const FEATURE_LABEL: Record<string, string> = { assistant: "智能助理", receipt: "收據辨識", "video-summary": "影片摘要", "stock-trend": "個股趨勢" };
 
 interface MemberRow extends Omit<UsageRow, "model" | "provider"> {
   models: string[];
