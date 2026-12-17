@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { broadcastHighlight } from "@/lib/highlight-broadcast";
 
 export async function GET() {
   // 內容僅開放登入會員瀏覽（見前台股市要點頁對未登入訪客的鎖定提示），
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
   const item = await prisma.marquee.create({
     data: { text: text.trim(), order: Number(order) || 0 },
   });
+  after(() => broadcastHighlight(`股市要點公告\n\n${item.text}`).catch((e) => console.error("[highlight] 同步失敗:", e)));
   return NextResponse.json(item, { status: 201 });
 }
 

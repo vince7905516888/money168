@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/api-fetch";
 
+interface Status { configured: boolean; linked: boolean; highlightsPrivate: boolean; highlightsGroup: boolean }
 interface Pending { url: string; code: string; botUsername: string }
 type Action = "start" | "confirm" | "test" | "summary" | "groupStart" | "groupConfirm" | "groupTest";
 
@@ -21,7 +22,7 @@ interface Props {
 
 // Telegram 連結狀態：私人對話與群組各自連結，流程都是「取得代碼 → 傳到 Telegram → 回來按完成」
 export default function TelegramLinkBar({ group, onGroup }: Props) {
-  const [status, setStatus] = useState<{ configured: boolean; linked: boolean } | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [groupPending, setGroupPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
     if (!res?.ok) return setMessage(data?.error || "操作失敗，請再試一次");
     if (action === "start") setPending(data);
     if (action === "groupStart") setGroupPending(data);
-    if (action === "confirm") { setPending(null); setStatus({ configured: true, linked: true }); }
+    if (action === "confirm") { setPending(null); setStatus({ ...status, linked: true }); }
     if (action === "groupConfirm") { setGroupPending(null); onGroup(data.group); }
     setMessage(DONE[action] ?? "");
   };
@@ -61,6 +62,11 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
     if (target === "group") onGroup(null);
     else setStatus({ ...status, linked: false });
     setMessage("");
+  };
+  const toggle = async (key: "highlightsPrivate" | "highlightsGroup", on: boolean) => {
+    setStatus({ ...status, [key]: on });
+    const res = await authFetch("/api/telegram-link", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: on }) }).catch(() => null);
+    if (!res?.ok) { setStatus(status); setMessage("操作失敗，請再試一次"); }
   };
   const copy = (text: string) =>
     navigator.clipboard.writeText(text).then(() => setMessage("已複製"), () => setMessage("請手動選取複製"));
@@ -103,11 +109,26 @@ export default function TelegramLinkBar({ group, onGroup }: Props) {
               </>
             )}
           </div>
+          {(status.linked || group) && (
+            <div className={row}>
+              <span>新增股市要點時傳到：</span>
+              {status.linked && (
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={status.highlightsPrivate} onChange={(e) => toggle("highlightsPrivate", e.target.checked)} />私人對話
+                </label>
+              )}
+              {group && (
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={status.highlightsGroup} onChange={(e) => toggle("highlightsGroup", e.target.checked)} />群組「{group}」
+                </label>
+              )}
+            </div>
+          )}
           <div className={row}>
             {group ? (
               <>
                 <span className="text-emerald-600 font-semibold">群組「{group}」已連結</span>
-                <span>只傳到價提醒</span>
+                <span>不傳買進價、股數等個人資料</span>
                 <button type="button" disabled={busy} onClick={() => call("groupTest")} className={link}>傳送群組測試</button>
                 <button type="button" onClick={() => unlink("group")} className="text-slate-400 hover:underline">取消群組</button>
               </>

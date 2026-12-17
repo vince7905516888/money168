@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { broadcastHighlight, formatHighlight } from "@/lib/highlight-broadcast";
 
 export async function GET() {
   // 內容僅開放登入會員瀏覽（見前台股市要點頁對未登入訪客的鎖定提示），
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
       url: url?.trim() || null,
     },
   });
+  // 同步到 Telegram；只在新增時傳，修改與置頂不重傳，傳送失敗不影響新增
+  after(() => broadcastHighlight(formatHighlight(item)).catch((e) => console.error("[highlight] 同步失敗:", e)));
   return NextResponse.json(item, { status: 201 });
 }
 

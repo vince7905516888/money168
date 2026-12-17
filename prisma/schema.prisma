@@ -441,6 +441,9 @@ model TelegramLink {
   groupChatId String?
   groupTitle  String?
   groupCode   String?
+  // 新增股市要點時要不要同步傳送
+  highlightsPrivate Boolean @default(true)
+  highlightsGroup   Boolean @default(false)
   updatedAt DateTime @updatedAt
 }
 
