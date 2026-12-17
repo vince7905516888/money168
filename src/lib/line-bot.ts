@@ -7,7 +7,7 @@ import { leaveLineGroup, noteLineGroup } from "@/lib/line-groups";
 
 // 處理 LINE 傳來的事件：連結代碼、選單、查個股。全部用回覆，不計入每月則數。
 // 身分判斷：群組裡的訊息會帶發言者的 LINE 使用者編號，對到私人對話連結過的會員，
-// 只回覆發言者自己的資料，而且只在該會員連結的那個群組回覆。
+// 只回覆發言者自己的資料，機器人所在的任何群組都可以查。
 export interface LineEvent {
   type: string;
   replyToken?: string;
@@ -71,7 +71,8 @@ export async function handleLineEvent(event: LineEvent): Promise<void> {
     if (explicit) await reply("你還沒連結 MoneyFlow 帳號，請管理員在後台「個股到價提醒」幫你產生連結代碼。");
     return;
   }
-  if (isGroup && link.groupId !== source.groupId) return;
+  // 機器人所在的群組都可以查（群組清單在後台「LINE 設定」），群組裡只顯示不含個人資料的內容
+  if (isGroup && !(await prisma.lineGroup.findFirst({ where: { groupId: source.groupId, active: true } }))) return;
 
   // 「群創 預測」才會請 GPT 分析；平常只讀投資策略的資料，不耗 token
   const cleaned = body.replace(/^查(詢)?\s*/, "").replace(/[?？!！。.\s]+$/, "");

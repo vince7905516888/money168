@@ -126,7 +126,7 @@ export default function LineLinkBar({ userId }: { userId?: string }) {
           {modeSelect("highlightsPrivate", "私人對話")}
         </div>
       )}
-      {status.group && <p>群組要推送哪些股市要點，請到「LINE 設定」的群組清單設定；這裡的群組連結用來在群組裡查個股</p>}
+      {status.group && <p>群組要推送哪些股市要點，請到「LINE 設定」的群組清單設定；機器人所在的群組都可以查個股，不必另外連結</p>}
       {(status.linked || status.group) && <p>LINE 推送依收到人數計費，推到群組時每位成員各算一則；在 LINE 查個股、看選單不計費</p>}
       {message && <p className="text-slate-700" role="status">{message}</p>}
     </div>
