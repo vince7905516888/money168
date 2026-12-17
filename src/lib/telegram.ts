@@ -102,7 +102,11 @@ export async function editTelegram(chatId: string, messageId: number, text: stri
   if (!res.ok) console.error("[telegram] 更新訊息失敗:", res.description);
 }
 
-export async function sendTelegram(userId: string, text: string, target: LinkTarget = "private"): Promise<{ ok: boolean; error?: string }> {
+// HTML 格式的訊息若 Telegram 解析失敗，改成純文字重送
+const htmlToText = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+// html 為 true 時 text 是 Telegram HTML（只用 <b>），粗體不可跨過空行，切段時才不會把標籤切斷
+export async function sendTelegram(userId: string, text: string, target: LinkTarget = "private", html = false): Promise<{ ok: boolean; error?: string }> {
   const [setting, link] = await Promise.all([
     prisma.telegramSetting.findFirst(),
     prisma.telegramLink.findUnique({ where: { userId } }),
@@ -114,13 +118,19 @@ export async function sendTelegram(userId: string, text: string, target: LinkTar
   while (rest) {
     const cut = rest.length <= 4000 ? rest.length : rest.lastIndexOf("\n\n", 4000);
     const part = rest.slice(0, cut > 0 ? cut : 4000);
-    let res: TgResult<unknown> = await callTelegram(setting.botToken, "sendMessage", { chat_id: chatId, text: part });
+    const send = async (id: string) => {
+      const r = await callTelegram(setting.botToken, "sendMessage", { chat_id: id, text: part, ...(html ? { parse_mode: "HTML" } : {}) });
+      return html && !r.ok && /parse entities/i.test(r.description ?? "")
+        ? callTelegram(setting.botToken, "sendMessage", { chat_id: id, text: htmlToText(part) })
+        : r;
+    };
+    let res: TgResult<unknown> = await send(chatId);
     // 群組升級成超級群組時編號會換掉，改用新編號重送並記下來
     const moved = res.parameters?.migrate_to_chat_id;
     if (!res.ok && moved && target === "group") {
       chatId = String(moved);
       await prisma.telegramLink.update({ where: { userId }, data: { groupChatId: chatId } });
-      res = await callTelegram(setting.botToken, "sendMessage", { chat_id: chatId, text: part });
+      res = await send(chatId);
     }
     if (!res.ok) return { ok: false, error: res.description || "傳送失敗" };
     rest = rest.slice(part.length).trimStart();

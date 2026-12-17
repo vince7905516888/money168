@@ -91,8 +91,11 @@ export function formatStances(items: StanceItem[]): string {
   for (const i of items) byStock.set(i.code, [...(byStock.get(i.code) ?? []), i]);
   const stocks = [...byStock.values()].sort((a, b) => b.length - a.length);
   const line = (i: StanceItem) => `${i.analyst}：${i.quote}`;
-  const block = (s: StanceItem[], label: boolean) =>
-    [`・${s[0].name}（${s[0].code}）`, ...s.map((i) => `　${label ? `［${LABEL[i.stance]}］` : ""}${line(i)}`)].join("\n");
+  // bold：推薦布局整段用粗體（網站與 Telegram 都會顯示成粗體）
+  const block = (s: StanceItem[], label: boolean, bold = false) => {
+    const b = (x: string) => (bold ? `**${x}**` : x);
+    return [`・${b(`${s[0].name}（${s[0].code}）`)}`, ...s.map((i) => `　${label ? `［${LABEL[i.stance]}］` : ""}${b(line(i))}`)].join("\n");
+  };
 
   const pick = (stance: Stance) => stocks.map((s) => s.filter((i) => i.stance === stance)).filter((s) => s.length > 0);
   const positive = (i: StanceItem) => i.stance === "BUY" || i.stance === "HOLD" || i.stance === "BULLISH";
@@ -102,7 +105,7 @@ export function formatStances(items: StanceItem[]): string {
 
   const section = (title: string, rows: string[]) => `${title}\n${rows.join("\n") || "無"}`;
   return [
-    section("【推薦布局的股票】分析師明確說可以買的", pick("BUY").map((s) => block(s, false))),
+    section("【推薦布局的股票】分析師明確說可以買的", pick("BUY").map((s) => block(s, false, true))),
     section("【已持有可續抱的股票】分析師明確說續抱的", pick("HOLD").map((s) => block(s, false))),
     section("【兩位以上都看好的股票】看好不等於建議現在買", agreed.map((s) => block(s.filter(positive), true))),
     section("【看法不同或有人偏保守的股票】", mixed.map((s) => block(s, true))),

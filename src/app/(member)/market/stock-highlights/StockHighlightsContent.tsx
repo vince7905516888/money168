@@ -21,6 +21,13 @@ interface VideoHighlight {
 // 不用重新整理頁面就能看到後台剛新增的內容。
 const POLL_INTERVAL_MS = 30_000;
 
+// 重點內容裡的 **文字** 顯示成粗體，其餘照原文
+function RichText({ text }: { text: string }) {
+  return text.split(/\*\*([^*\n]+?)\*\*/g).map((part, i) =>
+    i % 2 === 1 ? <strong key={i} className="font-semibold text-slate-800">{part}</strong> : part
+  );
+}
+
 export default function StockHighlightsContent() {
   const [marquees, setMarquees] = useState<MarqueeItem[]>([]);
   const [highlights, setHighlights] = useState<VideoHighlight[]>([]);
@@ -102,7 +109,7 @@ export default function StockHighlightsContent() {
                     {h.url}
                   </a>
                 )}
-                <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed">{h.content}</p>
+                <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed"><RichText text={h.content} /></p>
               </div>
             ))}
           </div>
